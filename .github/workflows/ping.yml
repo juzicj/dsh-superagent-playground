@@ -1,0 +1,18 @@
+name: ping-superagent
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: comment body
+        required: true
+permissions:
+  issues: write
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: comment as bot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MSG: ${{ inputs.message }}
+        run: gh issue comment 4 --repo ${{ github.repository }} --body "$MSG"

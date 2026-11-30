@@ -28,7 +28,7 @@ import { moduleCheck, formatCheck } from './lib/selfcheck.mjs'
 import { deepCheck, formatDeep } from './lib/deepcheck.mjs'
 import { initPersonality, recordMessage, getPerson, roughProfile, saveProfile, statsBrief, personalityBlock } from './lib/personality.mjs'
 import { selectMemoryItems, formatMemoryLines, selectPersonFacts, selectPersonNotesForDescribe, selectChatQuotes, selectGzipChatQuotes, selectJournalSnippets, selectMentionedPeople, formatMentionedPeople, evictToArchive, evictPersonNotes, evictPinned, forgetInArchive, forgetInDigests, forgetInPeopleNotes, forgetInOverflowFile, recentWarmDays, shouldInjectReviewBlock, shouldUseConstraints, shouldInjectUnsaidQuote } from './lib/memory-retrieve.mjs'
-import { resolveFromRoot } from './lib/project-paths.mjs'
+import { isPathCommand, resolveFromRoot } from './lib/project-paths.mjs'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CONFIG_PATH = path.join(ROOT, 'config.json')
@@ -408,6 +408,8 @@ const cfg = {
   sticker: {
     enable: config.sticker?.enable ?? false,
     dir: config.sticker?.dir ?? path.join(ROOT, 'workspace', '表情'),
+    screenPython: config.sticker?.screenPython || 'python',
+    screenScript: config.sticker?.screenScript || '',
     maxPerReply: config.sticker?.maxPerReply ?? 1,
     autoChance: config.sticker?.autoChance ?? 0.18,
     // 收藏来的表情（别人发给她的）参与发送的概率
@@ -9177,7 +9179,8 @@ async function pruneData() {
   try {
     const pyExe = resolveFromRoot(ROOT, cfg.sticker?.screenPython || 'python')
     const pyScript = resolveFromRoot(ROOT, cfg.sticker?.screenScript || '')
-    if (fs.existsSync(pyExe) && fs.existsSync(pyScript)) {
+    const pyOk = pyExe && (isPathCommand(pyExe) || fs.existsSync(pyExe))
+    if (pyOk && pyScript && fs.existsSync(pyScript)) {
       // 2026-11-07：改成异步，别阻塞事件循环
       const cap = await runCapture(pyExe, [pyScript], 180_000)
       const out = cap.out

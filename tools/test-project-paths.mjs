@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { isAbsolutePath, resolveFromRoot, rootFromModule } from '../lib/project-paths.mjs'
+import { isAbsolutePath, isPathCommand, resolveFromRoot, rootFromModule } from '../lib/project-paths.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const REPO = path.dirname(HERE)
@@ -30,6 +30,16 @@ check('Windows 盘符视为绝对路径', () => {
   assert.equal(isAbsolutePath('C:/Users/a/qqbot'), true)
   assert.equal(isAbsolutePath('D:/napcat-onekey/NapCat.52230.Shell'), true)
   assert.equal(isAbsolutePath('\\\\server\\share'), true)
+})
+
+check('PATH 命令名不是文件路径，绝对路径不是命令名', () => {
+  assert.equal(isPathCommand('python'), true)
+  assert.equal(isPathCommand('python.exe'), true)
+  assert.equal(isPathCommand('C:\\Python311\\python.exe'), false)
+  assert.equal(isPathCommand('D:/rvc-cpu/tools/python.exe'), false)
+  assert.equal(isPathCommand('/usr/bin/python'), false)
+  assert.equal(isPathCommand(''), false)
+  assert.equal(isPathCommand('workspace'), false)
 })
 
 check('相对路径按根目录解析，PATH 命令保持原样，空串保持空串', () => {

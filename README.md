@@ -55,7 +55,7 @@ cd qqbot
 ```
 
 2. 在项目根目录运行 `node tools/setup.mjs`。没有 `config.json` 时才会从 `config.example.json` 复制，已有文件不会覆盖。脚本会列出还要填的 QQ 号和密钥。
-3. 按提示编辑 `config.json`（必须是 **UTF-8 无 BOM**）：把占位 QQ 号改成真实号码，填入 DeepSeek API Key（按你使用的通道），邮件授权码和 OneBot token 按需填写。模板里的路径按项目根目录解析，也可以继续写绝对路径。`python` 默认走 PATH。`ffmpeg`、breeze、asr、`watchdog.napcatDir` 等本机依赖先留空，装好后再填相对或绝对路径。不要把 `config.json` 提交进 git。
+3. 按提示编辑 `config.json`（必须是 **UTF-8 无 BOM**）：把占位 QQ 号改成真实号码，填入 DeepSeek API Key（按你使用的通道），邮件授权码和 OneBot token 按需填写。模板里的路径按项目根目录解析，也可以继续写绝对路径。`python` 默认走 PATH。`ffmpeg`、breeze、asr、`watchdog.napcatDir`、`dsh.node`、表情筛查脚本 `sticker.screenScript` 等本机依赖先留空，装好后再填相对或绝对路径。若要用 dsh 作为回退，把 `dsh.node` 写成 PATH 上的 `node`，或填写 node.exe 的绝对路径。不要把 `config.json` 提交进 git。
 4. 自行安装 [NapCat](https://github.com/NapNeko/NapCatQQ)，并把事件上报到桥地址（默认 `http://127.0.0.1:15500`）。如果要用 dsh 作为回退，再自行放置 `dsh/` 和 `dsh-home/`。把 NapCat 安装目录填进 `watchdog.napcatDir`（相对项目根或绝对路径均可）。
 5. 在项目根目录启动：`node tools/keep-alive.mjs`（只跑桥则用 `node bridge.mjs`）。
 6. 打开 `http://127.0.0.1:15500/health` 确认正常后，用白名单账号私聊试一句，再用 `node tools/patrol.mjs` 看状态。

@@ -493,7 +493,7 @@ resolveCfgPaths(cfg.dsh, ['node', 'bin', 'home', 'cwd'])
 resolveCfgPaths(cfg.watchdog, ['napcatDir'])
 resolveCfgPaths(cfg.mail, ['python', 'script'])
 resolveCfgPaths(cfg.draw, ['python', 'script', 'scriptV2'])
-resolveCfgPaths(cfg.sticker, ['dir'])
+resolveCfgPaths(cfg.sticker, ['dir', 'screenPython', 'screenScript'])
 resolveCfgPaths(cfg.report, ['python', 'script', 'dir'])
 resolveCfgPaths(cfg.voice, ['python', 'powershell', 'ffmpeg', 'cacheDir'])
 resolveCfgPaths(cfg.voice?.breeze, ['exe', 'model', 'modelsDir', 'refAudio', 'outDir'])
@@ -9176,7 +9176,7 @@ async function pruneData() {
   // 纯 JS 解 JPEG 要上千行，不值。放夜里用机器上现成的 Python + opencv 跑。
   try {
     const pyExe = resolveFromRoot(ROOT, cfg.sticker?.screenPython || 'python')
-    const pyScript = cfg.sticker?.screenScript ?? 'D:\\rvc-cpu\\tools\\screen_stickers.py'
+    const pyScript = resolveFromRoot(ROOT, cfg.sticker?.screenScript || '')
     if (fs.existsSync(pyExe) && fs.existsSync(pyScript)) {
       // 2026-11-07：改成异步，别阻塞事件循环
       const cap = await runCapture(pyExe, [pyScript], 180_000)

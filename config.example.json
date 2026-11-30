@@ -11,7 +11,7 @@
     ]
   },
   "dsh": {
-    "node": "C:\\Program Files\\dshbox\\runtime\\win-x64\\node\\node.exe",
+    "node": "",
     "bin": "dsh/node_modules/@deepseek-ai/dsh/lib/bin.js",
     "profile": "headless",
     "home": "dsh-home",
@@ -449,6 +449,8 @@
   "sticker": {
     "enable": true,
     "dir": "workspace/表情",
+    "screenPython": "python",
+    "screenScript": "",
     "maxPerReply": 1,
     "maxListed": 80,
     "autoChance": 0.35,

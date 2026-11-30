@@ -1,0 +1,232 @@
+/**
+ * 记忆检索前后对照演示（合成数据，不读 state/，不读真实日志）。
+ *
+ * 用法（在项目根目录）：
+ *   node tools/demo-memory-retrieve.mjs
+ *
+ * 「改前」复现的是 2026-11-30 检索接入前 memoryBlock 的取用方式：
+ *   热：今天+昨天全部（最多 6 条）
+ *   温：今天之前最近 3 天整段塞入
+ *   冷：最后 5 条整段塞入
+ * 不检索、不看更早的温记忆或摘要。
+ *
+ * 「现在」调用已上线的 lib/memory-retrieve.mjs。
+ */
+import {
+  isWeakQuery,
+  isRecallCue,
+  isGenericRecall,
+  contentTokens,
+  selectMemoryItems,
+  formatMemoryLines,
+  evictToArchive,
+} from '../lib/memory-retrieve.mjs'
+
+const TODAY = '2026-11-30'
+const YESTERDAY = '2026-11-29'
+
+/** 合成语料：既有更早的「夜灯」「面试」，也有最近几天无关日常。 */
+const corpus = {
+  today: TODAY,
+  yesterday: YESTERDAY,
+  hot: {
+    '2026-11-29': ['他今晚问了晚饭吃什么'],
+    '2026-11-30': ['他在改课程实验'],
+  },
+  warm: {
+    '2026-11-02': '他让我挑个三十块以内的夜灯，要暖光不要感应的',
+    '2026-11-10': '楼下那只猫又来了，他让我给它起名字',
+    '2026-11-20': '他准备过一阵子的面试，一直在看题',
+    '2026-11-27': '他最近在弄外设，键帽换了一套',
+    '2026-11-28': '今天没聊几句，他好像有点忙',
+    '2026-11-29': '晚上随便说了说吃饭的事',
+  },
+  cold: [
+    '他怕被人说没用',
+    '夜灯他要暖光，不要感应开关',
+    '面试会让他提前紧张好几天',
+    '他不喜欢被连着追问同一件事',
+    '外设他换了键帽还在适应',
+    '晚饭他随口问问就过了',
+    '他最近说话比较少',
+    '课程实验这件事还在进行',
+  ],
+  digests: {
+    '2026-11-02': { facts: ['挑三十块以内暖光夜灯'], open: ['夜灯还没下单'], rules: [] },
+    '2026-11-20': { facts: ['开始准备面试'], open: ['面试准备到哪步还没说'], rules: [] },
+    '2026-11-27': { facts: ['换了一套键帽'], open: [], rules: [] },
+    '2026-11-29': { facts: ['问了晚饭'], open: [], rules: [] },
+  },
+  archiveHot: {
+    '2026-11-02': ['他让我挑夜灯 要暖光不要感应的'],
+  },
+}
+
+function oldSelect(memory) {
+  const today = memory.today
+  const yesterday = memory.yesterday
+  const hot = [...(memory.hot[yesterday] ?? []), ...(memory.hot[today] ?? [])].slice(-6)
+    .map(text => ({ layer: 'hot', day: text === (memory.hot[today] ?? [])[0] && (memory.hot[today] ?? []).includes(text) && !(memory.hot[yesterday] ?? []).includes(text) ? today : findHotDay(memory.hot, text), text }))
+  const warmDays = Object.keys(memory.warm).filter(day => day < today).sort().slice(-3)
+  const warm = warmDays.map(day => ({ layer: 'warm', day, text: memory.warm[day] }))
+  const cold = (memory.cold ?? []).slice(-5).map(text => ({ layer: 'cold', day: '', text }))
+  return { hot, warm, cold, recalled: [] }
+}
+
+function findHotDay(hot, text) {
+  for (const [day, arr] of Object.entries(hot ?? {})) {
+    if ((arr ?? []).includes(text)) return day
+  }
+  return ''
+}
+
+function formatOld(sel) {
+  const lines = []
+  if (sel.hot.length) {
+    lines.push('【热记忆（这两天）】')
+    for (const x of sel.hot) lines.push(`- ${x.text}`)
+  }
+  if (sel.warm.length) {
+    lines.push('【温记忆（前几天）】')
+    for (const x of sel.warm) lines.push(`- ${String(x.day).slice(5)}：${x.text}`)
+  }
+  if (sel.cold.length) {
+    lines.push('【冷记忆（长期结论）】')
+    for (const x of sel.cold) lines.push(`- ${x.text}`)
+  }
+  return lines.join('\n')
+}
+
+function itemLines(sel) {
+  const rows = []
+  const push = (arr) => {
+    for (const x of arr ?? []) {
+      const when = x.day ? ` [${x.day}]` : ''
+      const score = typeof x.score === 'number' ? ` score=${x.score.toFixed(3)}` : ''
+      rows.push(`    - (${x.layer})${when}${score} ${x.text}`)
+    }
+  }
+  push(sel.hot)
+  push(sel.warm)
+  push(sel.cold)
+  push(sel.recalled)
+  return rows.length ? rows.join('\n') : '    （没有取出条目）'
+}
+
+function hasTopic(sel, re) {
+  return [...(sel.hot ?? []), ...(sel.warm ?? []), ...(sel.cold ?? []), ...(sel.recalled ?? [])]
+    .some(x => re.test(String(x.text ?? '')) || re.test(String(x.day ?? '')))
+}
+
+const queries = [
+  {
+    id: 'A',
+    query: '这几天怎么样',
+    note: '空泛问法。现在应走最近窗口，不把更早的夜灯/面试翻出来。对照旧逻辑会整段塞最近 3 天温记忆 + 最后 5 条冷记忆。另附短句「嗯」的判定。',
+  },
+  {
+    id: 'A2',
+    query: '嗯',
+    note: '短句寒暄。现在应走最近窗口，不翻旧账。',
+  },
+  {
+    id: 'B',
+    query: '上次那个面试怎么样了',
+    note: '带具体词「面试」。现在应检索到 11-20 附近的旧事并带日期；旧逻辑只塞最近 3 天温记忆，更早的面试进不去。',
+  },
+  {
+    id: 'C',
+    query: '夜灯呢',
+    note: '短而具体。第二批已修正弱查询判定：只要有实词（夜灯）就不再因字数<4 而放弃检索，应能召回 11-02 附近的夜灯旧事。',
+  },
+]
+
+console.log('========================================')
+console.log('记忆检索前后对照演示（合成数据）')
+console.log('不读 state/，不读真实聊天日志')
+console.log(`对照基准日：${TODAY}`)
+console.log('========================================')
+console.log('')
+console.log('【合成语料一览】')
+console.log('热记忆（工作区，只留这两天）：')
+for (const [d, arr] of Object.entries(corpus.hot)) {
+  for (const t of arr) console.log(`  [${d}] ${t}`)
+}
+console.log('温记忆（含更早的旧事和最近日常）：')
+for (const [d, t] of Object.entries(corpus.warm)) console.log(`  [${d}] ${t}`)
+console.log('冷记忆（按时间排列，最后几条是最近的日常结论）：')
+corpus.cold.forEach((t, i) => console.log(`  [${i + 1}/${corpus.cold.length}] ${t}`))
+console.log('摘要：')
+for (const [d, v] of Object.entries(corpus.digests)) {
+  const bits = [...(v.facts || []), ...(v.open || []).map(x => '还没下文：' + x)]
+  console.log(`  [${d}] ${bits.join('；')}`)
+}
+console.log('热档案：')
+for (const [d, arr] of Object.entries(corpus.archiveHot)) {
+  for (const t of arr) console.log(`  [${d}] ${t}`)
+}
+console.log('')
+
+const old = oldSelect(corpus)
+console.log('----------------------------------------')
+console.log('【改前取用】与查询无关，每轮都是同一包：')
+console.log('  规则：热=今+昨（最多 6 条）；温=今天之前最近 3 天整段；冷=最后 5 条整段。不检索。')
+console.log(formatOld(old))
+console.log('')
+console.log('  条目清单：')
+console.log(itemLines(old))
+console.log(`  改前这包里有带日期的 11-20 面试温记忆？ ${hasTopic({...old, cold:[]}, /面试/) || old.warm.some(x => /面试/.test(x.text)) ? '有' : '没有（最近 3 天温记忆是 11-27/28/29，面试在 11-20）'}`)
+console.log(`  改前这包里有带日期的 11-02 夜灯温记忆/摘要？ ${old.warm.some(x => /夜灯/.test(x.text)) ? '有' : '没有'}`)
+console.log(`  改前最后 5 条冷记忆里有「面试」或「夜灯」？ 面试=${hasTopic({hot:[],warm:[],cold:old.cold,recalled:[]}, /面试/) ? '有' : '无'} 夜灯=${hasTopic({hot:[],warm:[],cold:old.cold,recalled:[]}, /夜灯/) ? '有' : '无'}（冷记忆只取最后 5 条，更早的结论不进提示词）`)
+console.log(`  会不会带上最近日常（吃饭/外设/键帽）？ ${hasTopic(old, /晚饭|外设|键帽|没聊几句/) ? '会' : '不会'}`)
+console.log('')
+
+for (const q of queries) {
+  const sel = selectMemoryItems({ ...corpus, query: q.query })
+  const nowText = formatMemoryLines(sel).join('\n')
+  console.log('========================================')
+  console.log(`查询 ${q.id}：${JSON.stringify(q.query)}`)
+  console.log(`说明：${q.note}`)
+  console.log(`判定：weak=${sel.weak}  recall=${sel.recall}  generic=${isGenericRecall(q.query)}  isWeakQuery=${isWeakQuery(q.query)}  isRecallCue=${isRecallCue(q.query)}  contentTokens=${JSON.stringify(contentTokens(q.query))}`)
+  console.log('')
+  console.log('  --- 改前会塞进提示词的内容（与查询无关，固定那包）---')
+  console.log(formatOld(old).split('\n').map(l => '  ' + l).join('\n'))
+  console.log(`  改前能想到带日期的面试旧事（11-20 温记忆/摘要）？ ${old.warm.some(x => /面试/.test(x.text)) ? '能' : '不能，最近 3 天温记忆里没有'}`)
+  console.log(`  改前最后 5 条冷记忆里有「面试」？ ${old.cold.some(x => /面试/.test(x.text)) ? '有' : '无，已被更近的冷记忆挤出这 5 条'}`)
+  console.log(`  改前能想到带日期的夜灯旧事（11-02）？ ${old.warm.some(x => /夜灯/.test(x.text)) ? '能' : '不能，最近 3 天温记忆里没有'}`)
+  console.log(`  改前最后 5 条冷记忆里有「夜灯」？ ${old.cold.some(x => /夜灯/.test(x.text)) ? '有' : '无，已被更近的冷记忆挤出这 5 条'}`)
+  console.log('')
+  console.log('  --- 现在实际取出的内容 ---')
+  console.log(nowText ? nowText.split('\n').map(l => '  ' + l).join('\n') : '  （空）')
+  console.log('')
+  console.log('  现在条目清单：')
+  console.log(itemLines(sel))
+  console.log(`  现在能想到面试？ ${hasTopic(sel, /面试/) ? '能' : '不能'}`)
+  console.log(`  现在能想到夜灯？ ${hasTopic(sel, /夜灯/) ? '能' : '不能'}`)
+  console.log('')
+}
+
+console.log('========================================')
+console.log('演示结束。本脚本只读 lib/memory-retrieve.mjs，没有访问 state/ 或真实日志。')
+console.log('')
+console.log('========================================')
+console.log('第二批补充：挤出的温记忆进档案后仍能按词召回（合成数据）')
+console.log('========================================')
+{
+  const memory = { hot: {}, warm: { ...corpus.warm, '2026-10-01': '那天他在挑青瓷色的杯垫' }, cold: [] }
+  evictToArchive(memory, { warmKeep: 6 })
+  console.log(`  工作区温记忆天数：${Object.keys(memory.warm).length}（演示里把上限设为 6，好看出归档）`)
+  console.log(`  10-01 是否还在工作区：${memory.warm['2026-10-01'] ? '是' : '否，已进档案'}`)
+  console.log(`  档案里有杯垫？ ${/杯垫/.test(memory.archive?.warm?.['2026-10-01'] || '') ? '有，日期 2026-10-01' : '没有'}`)
+  const sel = selectMemoryItems({
+    today: TODAY,
+    yesterday: YESTERDAY,
+    hot: {},
+    warm: memory.warm,
+    archiveWarm: memory.archive.warm,
+    query: '青瓷色杯垫还在吗',
+  })
+  const hit = [...sel.warm, ...sel.recalled].find(x => /杯垫/.test(x.text))
+  console.log(`  问「青瓷色杯垫还在吗」能否召回并带日期：${hit ? '能，' + hit.day + ' ' + hit.text : '不能'}`)
+  console.log(`  「夜灯呢」是否仍被当成弱查询：${isWeakQuery('夜灯呢') ? '是（未修好）' : '否（已修好）'}`)
+}

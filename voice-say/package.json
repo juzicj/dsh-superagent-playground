@@ -1,0 +1,5 @@
+{
+  "dependencies": {
+    "dsh-voice-say": "^0.7.2"
+  }
+}

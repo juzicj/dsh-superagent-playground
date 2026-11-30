@@ -1,0 +1,9 @@
+{
+  "port": 10098,
+  "api_key": "YOUR_SILICONFLOW_API_KEY",
+  "voice": "YOUR_SILICONFLOW_VOICE_ID",
+  "model": "FnAudioNemo/CosyVoice2-0.5B",
+  "speed_scale": 1.0,
+  "ffmpeg": "C:\\\\path\\\\to\\\\ffmpeg.exe",
+  "emotion_voice": true
+}

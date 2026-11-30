@@ -1,0 +1,55 @@
+{
+  // 大肥鱼项目专用 VS Code 设置
+  // 目的：别让编辑器去索引 dsh（6.3 万文件）、cache（464MB 模型）、logs（每分钟在写）
+  // 另外：这个项目对编码极敏感——config.json 必须 UTF-8 无 BOM，所以锁死 utf8
+
+  "files.encoding": "utf8",
+  "files.autoGuessEncoding": false,
+  "search.followSymlinks": false,
+
+  "search.exclude": {
+    "**/dsh/**": true,
+    "**/dsh-home/**": true,
+    "**/napcat/**": true,
+    "**/cache/**": true,
+    "**/logs/**": true,
+    "**_归档/**": true,
+    "**/state/**": true,
+    "**/workspace/语音/**": true,
+    "**/workspace/表情/**": true,
+    "**/workspace/收到/**": true,
+    "**_esp32server/aio/**": true,
+    "**/node_modules/**": true
+  },
+
+  "files.watcherExclude": {
+    "**/dsh/**": true,
+    "**/dsh-home/**": true,
+    "**/napcat/**": true,
+    "**/cache/**": true,
+    "**/logs/**": true,
+    "**/state/**": true,
+    "**_归档/**": true,
+    "**/workspace/语音/**": true,
+    "**_esp32server/aio/**": true
+  },
+
+  "files.exclude": {
+    "**/dsh/node_modules": true,
+    "**/__pycache__": true
+  },
+
+  // bridge.mjs 单行可能很长（提示词模板），别自动折行干扰定位
+  "editor.wordWrap": "off",
+  "editor.renderWhitespace": "none",
+  "editor.minimap.enabled": true,
+
+  // 这个项目里 .md 和 .mjs 最多，别让默认格式化把中文排版搅乱
+  "[markdown]": {
+    "editor.wordWrap": "on",
+    "editor.formatOnSave": false
+  },
+  "[javascript]": {
+    "editor.formatOnSave": false
+  }
+}

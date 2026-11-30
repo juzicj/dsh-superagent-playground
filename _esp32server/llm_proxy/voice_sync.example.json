@@ -1,0 +1,6 @@
+{
+  "enabled": true,
+  "owner": "1000000001",
+  "max_per_day": 200,
+  "note": "语音对话回写到 logs/chat-YYYY-MM-DD.log；enabled=false 立刻停。owner 填机主 QQ。"
+}

@@ -1,0 +1,14 @@
+aio/
+*.zip
+firmware/*.bin
+llm_proxy/sf_tts.json
+llm_proxy/*.log
+llm_proxy/memory_preview.txt
+asr_adapter/*.log
+test_client/reply.wav
+test_client/reply_messages.txt
+试听样本/
+__pycache__/
+*.pyc
+firmware/c3/config.py
+!firmware/c3/config.example.py

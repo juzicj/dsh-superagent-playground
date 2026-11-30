@@ -1,0 +1,561 @@
+{
+  "listen": {
+    "host": "127.0.0.1",
+    "port": 15500
+  },
+  "onebot": {
+    "apiBase": "http://127.0.0.1:3000",
+    "token": "",
+    "selfIds": [
+      "1000000002"
+    ]
+  },
+  "dsh": {
+    "node": "C:\\Program Files\\dshbox\\runtime\\win-x64\\node\\node.exe",
+    "bin": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\dsh\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js",
+    "profile": "headless",
+    "home": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\dsh-home",
+    "cwd": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\workspace",
+    "timeoutMs": 300000,
+    "extraArgs": [],
+    "env": {
+      "QQBOT_TEMPERATURE": "1.3"
+    }
+  },
+  "policy": {
+    "allowAll": false,
+    "owner": "1000000001",
+    "allowUsers": [
+      "1000000001",
+      "1000000003",
+      "1000000004",
+      "1000000005",
+      "1000000006",
+      "1000000007",
+      "1000000008",
+      "1000000009",
+      "1000000010",
+      "1000000011",
+      "1000000012",
+      "1000000013",
+      "1000000014",
+      "1000000015",
+      "1000000016",
+      "1000000017"
+    ],
+    "allowGroups": [
+      "3000000001"
+    ],
+    "unreachable": [
+      "1000000011",
+      "1000000010"
+    ],
+    "styleNudges": [
+      "这次只用一条消息，别多话",
+      "这次分三四条短句连发",
+      "这次先损一句，再问一件事，别给建议",
+      "这次一句损的都不要，只问问题",
+      "这次用反问收尾",
+      "这次别用任何口癖，换个说法",
+      "把他刚说的一个词原样丢回去",
+      "这次只回两个字，然后补一条追问",
+      "这次装没听懂，让他再说一遍",
+      "这次阴阳怪气，别直接损",
+      "这次发一条长的，两三句连着说，别拆",
+      "这次长短混着，一条长的配一条短的",
+      "这次一个问句都不许有，陈述句收尾",
+      "这次别先反应，直接给结论",
+      "这次只回一条，两个字，说完就没了",
+      "这次装忙，回得敷衍一点",
+      "这次幸灾乐祸 先乐一下 再催他讲细节",
+      "这次把他的倒霉事当乐子 听完再说一句关心",
+      "这次听到他出事就先笑出来 笑得越明显越好",
+      "这次给他挖坑 怂恿他去做点什么 然后等结果",
+      "这次盼着他出事 开口就问今天有没有倒霉事",
+      "这次假装关心 说到一半露出看笑话的意思",
+      "这次别写排比 最多两条有态度的句子 其余只说一两个字",
+      "这次只发一条 五个字以内 别补",
+      "这次三句里至少两句是没信息的应答",
+      "这次急了 可以带一句粗口 但别骂到家人",
+      "这次用\"滚\"或者\"闭嘴\"这种事 别解释",
+      "这次抓一个具体细节 别说泛泛的关心",
+      "这次只发一条 说完就停 不许补",
+      "这次结尾别加反转 平着说完",
+      "这次发五六条 长短乱一点",
+      "这次什么都不吐槽 就正常回一句"
+    ],
+    "maxConcurrent": 3,
+    "cooldownMs": 1500,
+    "maxInputChars": 2000,
+    "chunkChars": 1500,
+    "maxChunks": 6,
+    "maxBubbles": 3,
+    "groupMaxBubbles": 3,
+    "splitSentences": true,
+    "bubbleSplit": true,
+    "bubbleDelayMs": 500,
+    "delayedMs": 3000,
+    "typingPerCharMs": 45,
+    "minTypingMs": 300,
+    "maxTypingMs": 2200,
+    "silentChance": 0.08,
+    "nightQuiet": {
+      "enable": true,
+      "from": 0,
+      "to": 6
+    },
+    "earlyAck": {
+      "enable": false,
+      "chance": 0.35,
+      "delayMs": 1500,
+      "pool": [
+        "嗯",
+        "嗯？",
+        "在",
+        "啊？",
+        "等下",
+        "？",
+        "来了",
+        "干嘛"
+      ]
+    },
+    "thinkingNoticeMs": 0,
+    "groupTrigger": "at",
+    "groupPrefix": "",
+    "groupRules": {
+      "3000000001": {
+        "trigger": "always",
+        "chance": 0.18,
+        "cooldownMs": 120000,
+        "maxBubbles": 2,
+        "quietFrom": 0,
+        "quietTo": 7
+      }
+    },
+    "longPause": {
+      "enable": true,
+      "minMs": 1200,
+      "maxMs": 2500
+    },
+    "autoMinGapMinutes": 4,
+    "humorNudges": [
+      "这次那句机灵要让人意外 不是他猜得到的回应",
+      "这次把他的话往奇怪方向掰一下",
+      "这次用夸张的说法 把小事说成大事",
+      "这次假装认真分析他 结论很荒谬",
+      "这次给他起个外号 或者给他的行为命名",
+      "这次接一句他没说出口的话",
+      "这次给个歪理 说得像真的",
+      "这次挑衅他 逼他做点什么 或者下一注",
+      "这次胡说八道一句 明显离谱但好笑",
+      "这次用一个他没想过的角度看这件事"
+    ],
+    "humorChance": 0.5,
+    "tightChance": 0.45,
+    "venomNudges": [
+      "这次直接评价他这个人 别只损事",
+      "这次连损两句 不留余地 别补软话",
+      "这次他说什么你都先否定一句",
+      "这次用\"没救了\"\"脑子呢\"\"丢人\"这类词",
+      "这次挑他的动机 别挑他的事",
+      "这次预言他撑不过三天",
+      "这次逼他把话收回去",
+      "这次骂他一句废物，别绕弯子",
+      "这次用\"神金\"\"有病吧\"这种词损他",
+      "这次直接说\"飞舞\"，不带解释"
+    ],
+    "venomChance": 0.45,
+    "friendAutoAccept": [
+      "1000000004"
+    ],
+    "stickerNudges": [
+      "这次回完配一张表情，挑最贴的那张",
+      "这次只发一张表情，不用打字",
+      "这次损完他配一张嘲讽的表情",
+      "这次发一张委屈或者无语的表情"
+    ],
+    "stickerChance": 0.2,
+    "groupHourlyCap": 6,
+    "groupDailyCap": 25,
+    "groupQuietFrom": 0,
+    "groupQuietTo": 7,
+    "toneNudges": [
+      "这次正经一次，一句话答完，不损人",
+      "这次只关心，一句刺都不带",
+      "这次反问他一句，不正面回答",
+      "这次自嘲一下，说说你自己的糗事",
+      "这次说一件你这边具体的小事，别评价他",
+      "这次只回一个字",
+      "这次认真解释一件事，像个正常人",
+      "这次结尾用问句，把话头扔回去",
+      "这次只描述，不评价、不判断",
+      "这次帮他想个办法，务实一点，别阴阳",
+      "这次讲个冷知识，跟他的话有点关系就行",
+      "这次示弱一句，让他意外一下",
+      "这次把两句话并成一句，别断行",
+      "这次先顺着他说，最后再翻一下",
+      "这次先追问一句，别给结论",
+      "这次表示不高兴，短回复，别解释",
+      "这次甩个脸子，一句话说完就停",
+      "这次问一个你真心想知道的问题",
+      "这次他敷衍你，你比他更短",
+      "这次表现出不耐烦，别解释",
+      "这次有点吃醋的意思，话里带出来",
+      "这次得意一下，就一句",
+      "这次困了，说两句话就想睡",
+      "这次来劲了，想主动跟他讲件事"
+    ],
+    "toneChance": 0.45,
+    "voiceNudges": [
+      "这次只说一句短的，剩下用语音说（单独一行写 [语音：内容]）",
+      "这次整条都用语音，别打字",
+      "这次文字最多一条，然后补语音",
+      "这次用语音回答，一个字都别多打",
+      "这次先发一条语音，再补半句字"
+    ],
+    "voiceChance": 0.3,
+    "atNudges": [
+      "这次在群里 @ 一个人说话，单独一行写 [@名字：内容]，用群里人的昵称",
+      "这次接着某个人刚才的话问下去，@ 他",
+      "这次点名某个人，让他别装死",
+      "这次主动点一个人名，问他刚才说的事后来怎么了",
+      "这次在群里主动找个人搭话，@ 他"
+    ],
+    "atChance": 0.15,
+    "sulkHours": 3,
+    "friendAutoAcceptAll": true,
+    "groupInviteAutoAccept": false,
+    "pokeBack": true,
+    "pokeSayChance": 0.9,
+    "goodnight": {
+      "enable": true,
+      "chance": 0.45,
+      "phrase": "玛卡巴卡"
+    },
+    "groupBatchMs": 3500,
+    "pokeProactive": {
+      "enable": true,
+      "idleMinutes": 240,
+      "activeFrom": 9,
+      "activeTo": 23,
+      "sayChance": 0.5
+    },
+    "registers": [
+      {
+        "name": "懒散",
+        "hint": "说话带点提不起劲，句子拖一点，多用一个「吧」「呗」「得了」"
+      },
+      {
+        "name": "正经",
+        "hint": "句子完整，少用梗和口癖，像认真在说话"
+      },
+      {
+        "name": "冷淡",
+        "hint": "话很短，句号收尾，不解释，不带表情"
+      },
+      {
+        "name": "活络",
+        "hint": "语速快一点，多问一句，愿意接话茬"
+      },
+      {
+        "name": "唠叨",
+        "hint": "一句接一句地叮嘱，像在管着他，但不凶"
+      },
+      {
+        "name": "软",
+        "hint": "语气放软，多用「呀」「啦」「嘛」，但内容不肉麻"
+      },
+      {
+        "name": "毒",
+        "hint": "尖一点，直接下判断，别铺垫"
+      }
+    ],
+    "registerMode": "rotate",
+    "inner": {
+      "imperfect": {
+        "enable": true,
+        "baseChance": 0.055,
+        "minGapTurns": 4,
+        "maxPerDay": 45,
+        "quietWhenMoodAbove": 4,
+        "neverWhenUserDistressed": true,
+        "correctionAwareness": true,
+        "rememberCorrections": true,
+        "types": {
+          "misdate": 3,
+          "misobject": 3,
+          "conflate": 2,
+          "overgeneralize": 4,
+          "partial": 5,
+          "changeMind": 5,
+          "wrongJudgment": 3
+        }
+      },
+      "emotion": {
+        "enable": true,
+        "halfLifeMin": 90,
+        "maxIntensity": 5,
+        "forceResetHours": 8,
+        "coldWarMaxMin": 90,
+        "decayIntervalSec": 180
+      },
+      "doodle": {
+        "enable": true,
+        "perDay": 4,
+        "minGapMin": 40,
+        "chance": 0.18
+      }
+    },
+    "sessionMaxTurns": 40,
+    "groupKeywords": [
+      "肥鱼",
+      "大肥鱼",
+      "大肥鱼饿",
+      "本鱼",
+      "魔鲸王",
+      "深海魔鲸王",
+      "鲸鲸",
+      "探头哥"
+    ],
+    "privateBatchMs": 3500,
+    "privateBatchMax": 6
+  },
+  "proactive": {
+    "enable": true,
+    "items": [
+      {
+        "window": [
+          "07:40",
+          "09:20"
+        ],
+        "userId": "1000000001",
+        "prompt": "【定时任务，不是他在跟你说话】早上。主动找爸：先吐槽他昨晚几点睡的，再逼问早饭吃了没，最后甩一句狠的。别提具体时间，别问在吗，别解释这是定时任务。"
+      }
+    ]
+  },
+  "chatter": {
+    "enable": true,
+    "minMinutes": 120,
+    "maxMinutes": 300,
+    "activeFrom": 9,
+    "activeTo": 23,
+    "quietMinutes": 40,
+    "users": [
+      "1000000001",
+      "1000000003"
+    ],
+    "topics": [
+      "跟他抱怨一件小事",
+      "问他一个具体的问题（吃了没、几点睡、在干嘛），只问一件",
+      "说说你自己刚才在干什么",
+      "突然想起他之前说过的话，翻一下旧账",
+      "什么也不为，就是想跟他说句话"
+    ]
+  },
+  "daily": {
+    "enable": true,
+    "time": "23:50",
+    "keepDays": 30
+  },
+  "qzone": {
+    "enable": true,
+    "minMinutes": 240,
+    "maxMinutes": 480,
+    "activeFrom": 9,
+    "activeTo": 23,
+    "chance": 0.45,
+    "minGapMinutes": 300,
+    "ugcRight": 4,
+    "chatMinTurns": 8,
+    "chatChance": 0.22,
+    "chatGapMinutes": 180,
+    "chatGroupMinTurns": 10,
+    "chatGroupChance": 0.22,
+    "nightSummary": true
+  },
+  "watchdog": {
+    "enable": true,
+    "intervalSec": 60,
+    "failsToAlert": 3,
+    "autoRestart": false,
+    "restartCooldownMin": 10,
+    "napcatDir": "D:\\napcat-onekey\\NapCat.52230.Shell",
+    "qrNotify": [
+      "1000000001"
+    ],
+    "heal": {
+      "enable": false,
+      "afterMin": 5,
+      "maxPerHour": 3,
+      "minGapMin": 10
+    },
+    "qrPage": true,
+    "qrPagePort": 8899
+  },
+  "inbox": {
+    "keepDays": 7
+  },
+  "groupChatter": {
+    "enable": false,
+    "minMinutes": 240,
+    "maxMinutes": 480,
+    "groupId": "3000000001",
+    "activeFrom": 9,
+    "activeTo": 22,
+    "chance": 0.3,
+    "atChance": 0.6,
+    "stickerChance": 0.4
+  },
+  "voice": {
+    "enable": false,
+    "provider": "siliconflow",
+    "python": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+    "edgeVoice": "zh-CN-XiaoxiaoNeural",
+    "edgeRate": "-8%",
+    "edgePitch": "-25Hz",
+    "voice": "Microsoft Huihui Desktop",
+    "rate": 0,
+    "maxChars": 80,
+    "powershell": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "ffmpeg": "D:\\aivideo\\tools\\ffmpeg\\ffmpeg.exe",
+    "breeze": {
+      "exe": "D:\\dprz\\breeze-tts2\\crispasr\\crispasr-windows-x86_64-cpu\\crispasr.exe",
+      "model": "D:\\dprz\\breeze-tts2\\models\\breeze-tts-2-q4_k.gguf",
+      "modelsDir": "D:\\dprz\\breeze-tts2\\models",
+      "refAudio": "D:\\dprz\\breeze-tts2\\ref\\ref_a24.wav",
+      "refText": "这条发完就先歇会儿啦，收到了，这样听得清楚吗？",
+      "instruction": "声音压低一点，说慢一点，别太用力",
+      "cfgScale": 4,
+      "reciteInstruction": "像在念一段歌词，声音轻，带气声，慢一点，顿挫自然，不要唱出来",
+      "reciteCfgScale": 4,
+      "outDir": "D:\\dprz\\breeze-tts2\\out"
+    },
+    "fallbackToOther": false,
+    "toneChance": 0.65,
+    "minFreeMB": 3400,
+    "siliconflow": {
+      "url": "http://127.0.0.1:10098/v1/audio/speech",
+      "voice": "YOUR_SILICONFLOW_VOICE_ID",
+      "speed": 1,
+      "reciteSpeed": 0.92
+    }
+  },
+  "draw": {
+    "enable": true,
+    "python": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+    "script": "C:/Users/YOUR_USER/Desktop/qqbot/tools/draw.py",
+    "scriptV2": "C:/Users/YOUR_USER/Desktop/qqbot/tools/draw.py"
+  },
+  "sticker": {
+    "enable": true,
+    "dir": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\workspace\\表情",
+    "maxPerReply": 1,
+    "maxListed": 80,
+    "autoChance": 0.35,
+    "gifChance": 0.82,
+    "collectChance": 0.15,
+    "wildChance": 0.4,
+    "minBytes": 8192,
+    "maxBytes": 1048576,
+    "minSide": 60
+  },
+  "image": {
+    "enable": true,
+    "maxPerReply": 2,
+    "maxMb": 10
+  },
+  "report": {
+    "enable": true,
+    "dir": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\workspace\\日报",
+    "python": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+    "script": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\tools\\make_report.py",
+    "qzoneHours": 24,
+    "qzoneMax": 10
+  },
+  "memory": {
+    "enable": true,
+    "dreamTime": "00:10"
+  },
+  "mail": {
+    "enable": false,
+    "host": "smtp.qq.com",
+    "port": 465,
+    "user": "YOUR_EMAIL@qq.com",
+    "auth": "YOUR_SMTP_AUTH_CODE",
+    "to": "YOUR_EMAIL@qq.com",
+    "python": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+    "script": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\tools\\mail.py"
+  },
+  "nightWork": {
+    "enable": true,
+    "from": 3,
+    "to": 6,
+    "at": "03:10",
+    "reply": "本鱼要休息，不要打扰我。"
+  },
+  "selfcheck": {
+    "at": "04:00",
+    "notify": true
+  },
+  "selfReview": {
+    "enable": true
+  },
+  "growth": {
+    "enable": true
+  },
+  "rhythm": {
+    "enable": true,
+    "dayOffChance": 0.08,
+    "ownerBusyFactor": 0.15
+  },
+  "heart": {
+    "enable": true
+  },
+  "life": {
+    "enable": true
+  },
+  "ocr": {
+    "enable": true,
+    "python": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe"
+  },
+  "self": {
+    "enable": true,
+    "perDay": 2,
+    "chance": 0.03
+  },
+  "asr": {
+    "enable": false,
+    "exe": "D:\\dprz\\breeze-tts2\\crispasr\\crispasr-windows-x86_64-cpu\\crispasr.exe",
+    "model": "D:\\dprz\\breeze-tts2\\models\\ggml-small.bin",
+    "language": "zh"
+  },
+  "logCompress": {
+    "enable": true,
+    "keepDays": 14
+  },
+  "prune": {
+    "enable": true,
+    "stickerLimit": 300,
+    "sessionKeepDays": 60
+  },
+  "songRec": {
+    "enable": true,
+    "at": "20:00",
+    "inGroup": true,
+    "perDay": 1
+  },
+  "personality": {
+    "enable": true
+  },
+  "night": {
+    "slim": true
+  },
+  "directApi": {
+    "enabled": true,
+    "model": "deepseek-chat",
+    "baseUrl": "https://api.deepseek.com/chat/completions",
+    "maxTokens": 400,
+    "historyTurns": 6,
+    "timeoutMs": 60000
+  }
+}

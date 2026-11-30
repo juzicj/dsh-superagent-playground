@@ -1,0 +1,8 @@
+{
+  // 打开这个项目时，VS Code 会提示安装这几个扩展（点一下就行）
+  "recommendations": [
+    "anthropic.claude-code",
+    "saoudrizwan.claude-dev",
+    "rooveterinaryinc.roo-cline"
+  ]
+}

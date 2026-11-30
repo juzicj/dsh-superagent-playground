@@ -3,7 +3,21 @@
 $ErrorActionPreference = 'SilentlyContinue'
 
 $root   = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$napcat = 'D:\napcat-onekey\NapCat.52230.Shell'   # 按本机 NapCat 安装路径修改
+$cfgPath = Join-Path $root 'config.json'
+$napcat = ''
+if (Test-Path $cfgPath) {
+    try {
+        $cfg = Get-Content -Path $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($cfg.watchdog -and $cfg.watchdog.napcatDir) { $napcat = [string]$cfg.watchdog.napcatDir }
+    } catch { }
+}
+if ($napcat -and -not [System.IO.Path]::IsPathRooted($napcat)) {
+    $napcat = Join-Path $root $napcat
+}
+if (-not $napcat) {
+    $cand = Join-Path $root 'napcat'
+    if (Test-Path $cand) { $napcat = $cand }
+}
 $logDir = Join-Path $root 'logs'
 if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir | Out-Null }
 $log    = Join-Path $logDir 'keepalive.log'
@@ -25,8 +39,12 @@ while ($true) {
 
     $qq = Get-Process -Name QQ -ErrorAction SilentlyContinue
     if (-not $qq) {
-        Add-Content -Path $log -Value ('[' + (Get-Date -Format 'HH:mm:ss') + '] QQ 没了，拉起 NapCat') -Encoding UTF8
-        Start-Process -FilePath (Join-Path $napcat 'NapCatWinBootMain.exe') -WorkingDirectory $napcat
+        if (-not $napcat) {
+            Add-Content -Path $log -Value ('[' + (Get-Date -Format 'HH:mm:ss') + '] QQ 没了，但未配置 napcatDir，跳过拉起') -Encoding UTF8
+        } else {
+            Add-Content -Path $log -Value ('[' + (Get-Date -Format 'HH:mm:ss') + '] QQ 没了，拉起 NapCat') -Encoding UTF8
+            Start-Process -FilePath (Join-Path $napcat 'NapCatWinBootMain.exe') -WorkingDirectory $napcat
+        }
         Start-Sleep -Seconds 15
     }
 

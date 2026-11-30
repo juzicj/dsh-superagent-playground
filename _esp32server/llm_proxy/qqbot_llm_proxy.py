@@ -24,12 +24,14 @@ from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from project_paths import repo_root, resolve_from_root
 
-DEFAULT_STATE_DIR = Path(r"C:\Users\YOUR_USER\Desktop\qqbot\state")
-DEFAULT_LOG_DIR = Path(r"C:\Users\YOUR_USER\Desktop\qqbot\logs")
-DEFAULT_DB = Path(
-    r"C:\Users\YOUR_USER\Desktop\qqbot\_esp32server\aio"
-    r"\xiaozhi_server-windows-amd64-v0.6.5\xiaozhi-server-windows-amd64\data\xiaozhi.db"
+
+DEFAULT_STATE_DIR = repo_root() / "state"
+DEFAULT_LOG_DIR = repo_root() / "logs"
+DEFAULT_DB = repo_root() / (
+    "_esp32server/aio/xiaozhi_server-windows-amd64-v0.6.5/"
+    "xiaozhi-server-windows-amd64/data/xiaozhi.db"
 )
 DEFAULT_TARGET = "https://api.deepseek.com/v1"
 DEFAULT_OWNER = "1000000010"
@@ -552,9 +554,9 @@ def main() -> None:
     parser.add_argument("--target", default=DEFAULT_TARGET)
     args = parser.parse_args()
 
-    STATE_DIR = Path(args.state_dir)
-    LOG_DIR = Path(args.log_dir)
-    DB_PATH = Path(args.db)
+    STATE_DIR = resolve_from_root(args.state_dir)
+    LOG_DIR = resolve_from_root(args.log_dir)
+    DB_PATH = resolve_from_root(args.db)
     OWNER_QQ = str(args.owner_qq)
     TARGET_URL = args.target.rstrip("/")
 

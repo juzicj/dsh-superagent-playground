@@ -28,6 +28,7 @@ import { moduleCheck, formatCheck } from './lib/selfcheck.mjs'
 import { deepCheck, formatDeep } from './lib/deepcheck.mjs'
 import { initPersonality, recordMessage, getPerson, roughProfile, saveProfile, statsBrief, personalityBlock } from './lib/personality.mjs'
 import { selectMemoryItems, formatMemoryLines, selectPersonFacts, selectPersonNotesForDescribe, selectChatQuotes, selectGzipChatQuotes, selectJournalSnippets, selectMentionedPeople, formatMentionedPeople, evictToArchive, evictPersonNotes, evictPinned, forgetInArchive, forgetInDigests, forgetInPeopleNotes, forgetInOverflowFile, recentWarmDays, shouldInjectReviewBlock, shouldUseConstraints, shouldInjectUnsaidQuote } from './lib/memory-retrieve.mjs'
+import { resolveFromRoot } from './lib/project-paths.mjs'
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url))
 const CONFIG_PATH = path.join(ROOT, 'config.json')
@@ -364,8 +365,8 @@ const cfg = {
       user: config.mail?.user ?? '',
       auth: config.mail?.auth ?? '',
       to: config.mail?.to ?? '',
-      python: config.mail?.python ?? 'C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe',
-      script: config.mail?.script ?? 'C:\\Users\\YOUR_USER\\Desktop\\qqbot\\tools\\mail.py',
+      python: config.mail?.python ?? 'python',
+      script: config.mail?.script ?? 'tools/mail.py',
     },
   inbox: {
     keepDays: config.inbox?.keepDays ?? 7,
@@ -441,7 +442,7 @@ const cfg = {
     fallbackToOther: config.voice?.fallbackToOther ?? false,
     // 常用短语缓存：合成过的句子直接复用，省掉 20 秒
     cacheEnable: config.voice?.cacheEnable ?? true,
-    cacheDir: config.voice?.cacheDir ?? 'D:\\dprz\\breeze-tts2\\voice-cache',
+    cacheDir: config.voice?.cacheDir ?? 'voice-cache',
     cacheMax: config.voice?.cacheMax ?? 300,
     python: config.voice?.python ?? '',
     edgeVoice: config.voice?.edgeVoice ?? 'zh-CN-XiaoxiaoNeural',
@@ -464,7 +465,7 @@ const cfg = {
     maxChars: config.voice?.maxChars ?? 80,
     powershell: config.voice?.powershell
       ?? 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
-    ffmpeg: config.voice?.ffmpeg ?? 'D:\\aivideo\\tools\\ffmpeg\\ffmpeg.exe',
+    ffmpeg: config.voice?.ffmpeg ?? 'ffmpeg',
   },
   // 2026-11-07 审查修复：cfg 是显式构造的，漏了这 10 个段——
   // 结果 cfg.ocr / cfg.asr 恒 undefined（认图、语音转写一直没生效），
@@ -481,6 +482,23 @@ const cfg = {
   growth: config.growth ?? { enable: true },
   selfcheck: config.selfcheck ?? { at: '04:00', notify: true },
 }
+
+function resolveCfgPaths(obj, keys) {
+  if (!obj) return
+  for (const key of keys) {
+    if (obj[key] != null && obj[key] !== '') obj[key] = resolveFromRoot(ROOT, obj[key])
+  }
+}
+resolveCfgPaths(cfg.dsh, ['node', 'bin', 'home', 'cwd'])
+resolveCfgPaths(cfg.watchdog, ['napcatDir'])
+resolveCfgPaths(cfg.mail, ['python', 'script'])
+resolveCfgPaths(cfg.draw, ['python', 'script', 'scriptV2'])
+resolveCfgPaths(cfg.sticker, ['dir'])
+resolveCfgPaths(cfg.report, ['python', 'script', 'dir'])
+resolveCfgPaths(cfg.voice, ['python', 'powershell', 'ffmpeg', 'cacheDir'])
+resolveCfgPaths(cfg.voice?.breeze, ['exe', 'model', 'modelsDir', 'refAudio', 'outDir'])
+resolveCfgPaths(cfg.ocr, ['python'])
+resolveCfgPaths(cfg.asr, ['exe', 'model'])
 
 fs.mkdirSync(cfg.dsh.home, { recursive: true })
 
@@ -9157,7 +9175,7 @@ async function pruneData() {
   // 为什么不在收的时候做：bridge 是零依赖的，没有图片解码库。
   // 纯 JS 解 JPEG 要上千行，不值。放夜里用机器上现成的 Python + opencv 跑。
   try {
-    const pyExe = cfg.sticker?.screenPython ?? 'C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe'
+    const pyExe = resolveFromRoot(ROOT, cfg.sticker?.screenPython || 'python')
     const pyScript = cfg.sticker?.screenScript ?? 'D:\\rvc-cpu\\tools\\screen_stickers.py'
     if (fs.existsSync(pyExe) && fs.existsSync(pyScript)) {
       // 2026-11-07：改成异步，别阻塞事件循环
@@ -11404,7 +11422,7 @@ server.listen(cfg.listen.port, cfg.listen.host, () => {
           root: ROOT,
           workspace: cfg.dsh.cwd,
           allowUsers: cfg.policy.allowUsers,
-          voiceCache: cfg.voice.cacheDir || 'D:/dprz/breeze-tts2/voice-cache',
+          voiceCache: cfg.voice.cacheDir || path.join(ROOT, 'voice-cache'),
           dayKey: today,
         })
         const text = formatDeep(rpt, today)

@@ -12,12 +12,15 @@ import re
 import time
 from datetime import date, datetime
 from pathlib import Path
+import os
 
 import requests
 
+from project_paths import resolve_from_root
+
 log = logging.getLogger("voice-tools")
 
-_STATE_DIR = Path(r"C:\Users\YOUR_USER\Desktop\qqbot\state")
+_STATE_DIR = resolve_from_root(os.environ.get("QQBOT_STATE_DIR"), "state")
 _NOTES_FILE = _STATE_DIR / "voice-notes.json"
 
 _session = requests.Session()

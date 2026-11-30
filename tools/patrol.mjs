@@ -6,8 +6,9 @@
 import fs from 'node:fs'
 import net from 'node:net'
 import path from 'node:path'
+import { rootFromModule } from '../lib/project-paths.mjs'
 
-const ROOT = 'C:/Users/YOUR_USER/Desktop/qqbot'
+const ROOT = rootFromModule(import.meta.url, 1)
 const DAY = new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD（本地时区）
 
 function tail(file, n = 40) {

@@ -18,9 +18,10 @@ import http from 'node:http'
 import { spawn, execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import { resolveFromRoot } from '../lib/project-paths.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const NAPCAT = 'D:/napcat-onekey/NapCat.52230.Shell'
+let NAPCAT = ''
 const LOG = ROOT + '/logs/keepalive.log'
 const PID = ROOT + '/state/keepalive.pid'
 const NODE = process.execPath
@@ -32,7 +33,7 @@ let MAIL_CFG = { auth: '', to: '', user: '' }
 // 快速登录必须带 QQ 号；不带就是"新登录"，每次都要扫码
 let UIN = process.env.QQBOT_UIN || ''
 try {
-  const cfgRaw = JSON.parse(fs.readFileSync(ROOT + '/config.json', 'utf8'))
+  const cfgRaw = JSON.parse(fs.readFileSync(ROOT + '/config.json', 'utf8').replace(/^\uFEFF/, ''))
   if (cfgRaw?.mail) {
     MAIL_CFG = {
       auth: String(cfgRaw.mail.auth ?? ''),
@@ -43,7 +44,12 @@ try {
   const selfIds = cfgRaw?.onebot?.selfIds
   if (!UIN && Array.isArray(selfIds) && selfIds[0]) UIN = String(selfIds[0])
   else if (!UIN && selfIds) UIN = String(selfIds)
+  NAPCAT = resolveFromRoot(ROOT, cfgRaw?.watchdog?.napcatDir || '')
 } catch { /* 读不到配置时，报警邮件会失败，快速登录也不可用（首次需扫码） */ }
+if (!NAPCAT) {
+  const fallback = path.join(ROOT, 'napcat')
+  if (fs.existsSync(fallback)) NAPCAT = fallback
+}
 
 const TO = MAIL_CFG.to
 const AUTH = MAIL_CFG.auth
@@ -71,9 +77,9 @@ let scanWaitLogged = false // 2026-11-23：已经在等扫码，别重复刷日�
  * 判定方式：qrcode.png 在 2 分钟内更新过 = 它正在等人扫。
  */
 const QR_ROOTS = [
-  'D:/napcat-onekey/NapCat.52230.Shell/versions',
-  ROOT + '/napcat/shell/versions',
-]
+  NAPCAT ? path.join(NAPCAT, 'versions') : '',
+  path.join(ROOT, 'napcat', 'shell', 'versions'),
+].filter(Boolean)
 function qrFreshMs() {
   let newest = 0
   for (const root of QR_ROOTS) {
@@ -217,6 +223,10 @@ async function killAllQq() {
  */
 const NAPCAT_OUT = ROOT + '/logs/napcat-shell.log'
 function spawnNapcat(tag) {
+  if (!NAPCAT) {
+    log(tag + '（未配置 watchdog.napcatDir，也没有项目根下的 napcat/，跳过）')
+    return
+  }
   let fd = 'ignore'
   try { fd = fs.openSync(NAPCAT_OUT, 'a') } catch {}
   try {

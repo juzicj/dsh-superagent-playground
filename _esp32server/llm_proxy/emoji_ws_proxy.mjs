@@ -15,9 +15,23 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
+import { isAbsolutePath, resolveFromRoot, rootFromModule } from '../../lib/project-paths.mjs'
 
+const ROOT = rootFromModule(import.meta.url, 2)
 const require = createRequire(import.meta.url)
-const { WebSocket, WebSocketServer } = require('C:/Users/YOUR_USER/Desktop/qqbot/dsh/node_modules/ws')
+function loadWs() {
+  const override = process.env.QQBOT_WS_MODULE
+  const candidates = []
+  if (override) candidates.push(isAbsolutePath(override) ? override : resolveFromRoot(ROOT, override))
+  candidates.push(resolveFromRoot(ROOT, 'dsh/node_modules/ws'))
+  let lastErr
+  for (const c of candidates) {
+    try { return require(c) } catch (e) { lastErr = e }
+  }
+  try { return require('ws') } catch (e) { lastErr = e }
+  throw new Error('找不到 ws 模块。请在 dsh/node_modules 安装 ws，或设置 QQBOT_WS_MODULE 为绝对/相对路径' + (lastErr ? '：' + lastErr.message : ''))
+}
+const { WebSocket, WebSocketServer } = loadWs()
 
 // 调试用：这个文件里写一个表情名，就强制用它（不写/删掉就按关键词判）
 const FORCE_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'state', 'emoji_force.txt')

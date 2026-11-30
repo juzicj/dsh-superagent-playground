@@ -4,8 +4,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { deepCheck, formatDeep } from '../lib/deepcheck.mjs'
+import { resolveFromRoot, rootFromModule } from '../lib/project-paths.mjs'
 
-const ROOT = 'C:/Users/YOUR_USER/Desktop/qqbot'
+const ROOT = rootFromModule(import.meta.url, 1)
 let cfg = {}
 try {
   cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8').replace(/^\uFEFF/, ''))
@@ -21,7 +22,7 @@ const rpt = await deepCheck({
   root: ROOT,
   workspace: cfg.dsh?.cwd,
   allowUsers: cfg.policy?.allowUsers ?? [],
-  voiceCache: cfg.voice?.cacheDir || 'D:/dprz/breeze-tts2/voice-cache',
+  voiceCache: resolveFromRoot(ROOT, cfg.voice?.cacheDir || 'voice-cache'),
   dayKey,
 })
 const text = formatDeep(rpt, `${dayKey} ${pad(now.getHours())}:${pad(now.getMinutes())}`)

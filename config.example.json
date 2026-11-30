@@ -12,10 +12,10 @@
   },
   "dsh": {
     "node": "C:\\Program Files\\dshbox\\runtime\\win-x64\\node\\node.exe",
-    "bin": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\dsh\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js",
+    "bin": "dsh/node_modules/@deepseek-ai/dsh/lib/bin.js",
     "profile": "headless",
-    "home": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\dsh-home",
-    "cwd": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\workspace",
+    "home": "dsh-home",
+    "cwd": "workspace",
     "timeoutMs": 300000,
     "extraArgs": [],
     "env": {
@@ -379,7 +379,7 @@
     "failsToAlert": 3,
     "autoRestart": false,
     "restartCooldownMin": 10,
-    "napcatDir": "D:\\napcat-onekey\\NapCat.52230.Shell",
+    "napcatDir": "",
     "qrNotify": [
       "1000000001"
     ],
@@ -409,7 +409,7 @@
   "voice": {
     "enable": false,
     "provider": "siliconflow",
-    "python": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+    "python": "python",
     "edgeVoice": "zh-CN-XiaoxiaoNeural",
     "edgeRate": "-8%",
     "edgePitch": "-25Hz",
@@ -417,18 +417,18 @@
     "rate": 0,
     "maxChars": 80,
     "powershell": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-    "ffmpeg": "D:\\aivideo\\tools\\ffmpeg\\ffmpeg.exe",
+    "ffmpeg": "",
     "breeze": {
-      "exe": "D:\\dprz\\breeze-tts2\\crispasr\\crispasr-windows-x86_64-cpu\\crispasr.exe",
-      "model": "D:\\dprz\\breeze-tts2\\models\\breeze-tts-2-q4_k.gguf",
-      "modelsDir": "D:\\dprz\\breeze-tts2\\models",
-      "refAudio": "D:\\dprz\\breeze-tts2\\ref\\ref_a24.wav",
+      "exe": "",
+      "model": "",
+      "modelsDir": "",
+      "refAudio": "",
       "refText": "这条发完就先歇会儿啦，收到了，这样听得清楚吗？",
       "instruction": "声音压低一点，说慢一点，别太用力",
       "cfgScale": 4,
       "reciteInstruction": "像在念一段歌词，声音轻，带气声，慢一点，顿挫自然，不要唱出来",
       "reciteCfgScale": 4,
-      "outDir": "D:\\dprz\\breeze-tts2\\out"
+      "outDir": ""
     },
     "fallbackToOther": false,
     "toneChance": 0.65,
@@ -442,13 +442,13 @@
   },
   "draw": {
     "enable": true,
-    "python": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
-    "script": "C:/Users/YOUR_USER/Desktop/qqbot/tools/draw.py",
-    "scriptV2": "C:/Users/YOUR_USER/Desktop/qqbot/tools/draw.py"
+    "python": "python",
+    "script": "tools/draw.py",
+    "scriptV2": "tools/draw.py"
   },
   "sticker": {
     "enable": true,
-    "dir": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\workspace\\表情",
+    "dir": "workspace/表情",
     "maxPerReply": 1,
     "maxListed": 80,
     "autoChance": 0.35,
@@ -466,9 +466,9 @@
   },
   "report": {
     "enable": true,
-    "dir": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\workspace\\日报",
-    "python": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
-    "script": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\tools\\make_report.py",
+    "dir": "workspace/日报",
+    "python": "python",
+    "script": "tools/make_report.py",
     "qzoneHours": 24,
     "qzoneMax": 10
   },
@@ -483,8 +483,8 @@
     "user": "YOUR_EMAIL@qq.com",
     "auth": "YOUR_SMTP_AUTH_CODE",
     "to": "YOUR_EMAIL@qq.com",
-    "python": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
-    "script": "C:\\Users\\YOUR_USER\\Desktop\\qqbot\\tools\\mail.py"
+    "python": "python",
+    "script": "tools/mail.py"
   },
   "nightWork": {
     "enable": true,
@@ -516,7 +516,7 @@
   },
   "ocr": {
     "enable": true,
-    "python": "C:\\Users\\YOUR_USER\\AppData\\Local\\Programs\\Python\\Python311\\python.exe"
+    "python": "python"
   },
   "self": {
     "enable": true,
@@ -525,8 +525,8 @@
   },
   "asr": {
     "enable": false,
-    "exe": "D:\\dprz\\breeze-tts2\\crispasr\\crispasr-windows-x86_64-cpu\\crispasr.exe",
-    "model": "D:\\dprz\\breeze-tts2\\models\\ggml-small.bin",
+    "exe": "",
+    "model": "",
     "language": "zh"
   },
   "logCompress": {

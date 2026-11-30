@@ -12,6 +12,7 @@ import argparse
 import json
 import logging
 import os
+from project_paths import resolve_from_root
 import random
 import re
 import subprocess
@@ -93,7 +94,7 @@ def emotion_instruction(text: str) -> str:
     return ""
 
 # 曲库：QQ 那边唱的歌就是这些 mp3。小智这边用同一条 TTS 通道把歌「当作语音」播出来。
-SONG_DIR = r"C:\Users\YOUR_USER\Desktop\qqbot\workspace\歌曲"
+SONG_DIR = str(resolve_from_root(os.environ.get("QQBOT_SONG_DIR"), "workspace/歌曲"))
 _SONGS = None
 
 

@@ -10,12 +10,23 @@
 import { spawn } from 'node:child_process'
 import net from 'node:net'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { resolveFromRoot, rootFromModule } from '../lib/project-paths.mjs'
 
-const ROOT = 'C:/Users/YOUR_USER/Desktop/qqbot'
+const ROOT = rootFromModule(import.meta.url, 1)
 const LOG = path.join(ROOT, 'logs', 'voice-keeper.log')
 const LOCK = path.join(ROOT, 'state', 'voice-keeper.lock')
-const PYTHON = 'C:/Users/YOUR_USER/AppData/Local/Programs/Python/Python311/python.exe'
+function readCfg() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8').replace(/^\uFEFF/, ''))
+  } catch {
+    return {}
+  }
+}
+const _cfg = readCfg()
+const PYTHON = resolveFromRoot(ROOT,
+  process.env.QQBOT_PYTHON || _cfg.voice?.python || _cfg.draw?.python || 'python')
 const NODE = process.execPath
 // 2026-11-17：8989 要接局域网里的板子，Windows 防火墙是按"程序路径"放行的。
 // dshbox 那份 node.exe 没有入站规则，板子连 8989 会被挡（code 0x76）。
@@ -66,9 +77,9 @@ function launch(name, cmd, args, cwd) {
       env: {
         ...process.env,
         // 计划任务里的 PATH 很干净，python 和 node 得自己补上
-        PATH: path.dirname(PYTHON) + ';' + path.dirname(NODE) + ';' +
-          'C:\\Windows\\System32;C:\\Windows',
-        USERPROFILE: 'C:\\Users\\YOUR_USER',
+        PATH: [path.dirname(PYTHON), path.dirname(NODE), process.env.PATH || '',
+          'C:\\Windows\\System32;C:\\Windows'].filter(s => s && s !== '.').join(';'),
+        USERPROFILE: process.env.USERPROFILE || os.homedir(),
       },
     })
     child.on('error', error => log(`${name} 启动失败：${error.message}`))

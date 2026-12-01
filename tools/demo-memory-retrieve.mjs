@@ -20,6 +20,8 @@ import {
   chineseBigrams,
   expandQuery,
   queryContentTokens,
+  parseQueryTimeWindow,
+  aliasPhrases,
   selectMemoryItems,
   formatMemoryLines,
   evictToArchive,
@@ -37,6 +39,7 @@ const corpus = {
     '2026-11-30': ['他在改课程实验'],
   },
   warm: {
+    '2026-10-18': '他去过一次图书馆，借了两本书',
     '2026-11-02': '他让我挑个三十块以内的夜灯，要暖光不要感应的',
     '2026-11-10': '楼下那只猫又来了，他让我给它起名字',
     '2026-11-20': '他准备过一阵子的面试，一直在看题',
@@ -181,6 +184,26 @@ const queries = [
     query: '笔试准备得怎么样了',
     note: '第三批：换一种说法。记忆原文是「面试」，改前词对不上；现在应召回面试，且不翻夜灯。',
   },
+  {
+    id: 'H',
+    query: '台灯呢',
+    note: '第四批：别名已扩大。问「台灯」应召回夜灯，且不拿最近吃饭/键帽凑数，也不翻面试。',
+  },
+  {
+    id: 'I',
+    query: '工作还顺利吗',
+    note: '第四批：一词多义。光说「工作」不能当成「找工作」去硬召面试。',
+  },
+  {
+    id: 'J',
+    query: '上周键帽怎么样了',
+    note: '第四批：时间窗。今天 11-30，「上周」是 11-23 到 11-29，应召回 11-27 键帽，不翻 11-02 夜灯或 11-20 面试。',
+  },
+  {
+    id: 'K',
+    query: '上个月图书馆怎么样了',
+    note: '第四批：时间窗。应召回 10-18 图书馆，不翻夜灯或面试。',
+  },
 ]
 
 console.log('========================================')
@@ -278,6 +301,36 @@ console.log('')
     console.log(`    改前：只走最近窗口，不翻面试或夜灯`)
     console.log(`    现在：${ok ? '仍只走最近窗口，不翻面试或夜灯' : '回归失败 packed=' + packed.slice(0, 80)}`)
   }
+}
+console.log('')
+console.log('========================================')
+console.log('第四批对照：改写、干扰项、一词多义、时间窗')
+console.log('「改前」= 第三批结束时：别名几乎只有面试一组，有命中时仍可能用最近温/冷凑数，也没有时间窗。')
+console.log('')
+{
+  const rows = [
+    { q: '台灯呢', want: /夜灯/, avoid: /面试/, miss: '改前没有「台灯→夜灯」别名，常召不回' },
+    { q: '找工作那事', want: /面试/, avoid: /键帽|晚饭|没聊几句/, miss: '改前能召回面试，但缺温/冷命中时会拿最近窗口凑数' },
+    { q: '工作还顺利吗', want: null, avoid: /面试/, miss: '改前若把「工作」当成「找工作」，会误召面试' },
+    { q: '上周键帽怎么样了', want: /键帽/, avoid: /夜灯|面试/, miss: '改前没有上周时间窗，可能翻到更早的夜灯或面试' },
+    { q: '上个月图书馆怎么样了', want: /图书馆/, avoid: /夜灯|面试/, miss: '改前没有上个月时间窗' },
+  ]
+  for (const row of rows) {
+    const sel = selectMemoryItems({ ...corpus, query: row.q })
+    const packed = packedTopics(sel)
+    const hit = row.want ? row.want.test(packed) : true
+    const clean = !row.avoid.test(packed)
+    const now = hit && clean ? `达到预期（weak=${sel.weak}）` : `未达到预期 packed=${packed.slice(0, 100)}`
+    const win = parseQueryTimeWindow(row.q, TODAY)
+    console.log(`  问「${row.q}」`)
+    console.log(`    改前：${row.miss}`)
+    console.log(`    现在：${now}  时间窗=${win ? win.start + '~' + win.end : '无'}  展开=${JSON.stringify(expandQuery(row.q))}`)
+  }
+  const sel = selectMemoryItems({ ...corpus, query: '嗯' })
+  const packed = packedTopics(sel)
+  const ok = sel.weak && !/面试|夜灯|图书馆/.test(packed)
+  console.log('  问「嗯」（弱查询不能因时间窗翻旧账）')
+  console.log(`    现在：${ok ? '仍只走最近窗口' : '回归失败 packed=' + packed.slice(0, 80)}`)
 }
 console.log('')
 

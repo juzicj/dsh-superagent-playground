@@ -17,6 +17,10 @@ import {
   contentUnigrams,
   expandQuery,
   queryContentTokens,
+  aliasPhrases,
+  parseQueryTimeWindow,
+  ALIAS_EXPAND_LIMIT,
+  ALIAS_HIT_WEIGHT,
   scoreDocuments,
   selectMemoryItems,
   selectPersonFacts,
@@ -82,6 +86,18 @@ check('单字或半截线索不是弱查询', !isWeakQuery('灯呢') && !isWeakQ
 check('套话单字仍不是检索线索', isWeakQuery('怎么样') && isWeakQuery('那件事') && !contentUnigrams('怎么样').includes('怎'))
 check('同义扩展能补上面试', expandQuery('找工作那事').includes('面试') && queryContentTokens('笔试准备得怎么样了').includes('面试'))
 check('换一种说法不是弱查询', !isWeakQuery('找工作那事') && !isWeakQuery('笔试准备得怎么样了'))
+check('扩展词数有封顶', aliasPhrases('找工作那事').length <= ALIAS_EXPAND_LIMIT && aliasPhrases('找工作那事').includes('面试'))
+check('一词多义：光说工作不展开面试', expandQuery('工作还顺利吗') === '工作还顺利吗')
+check('上周时间窗是上一自然周', (() => {
+  const w = parseQueryTimeWindow('上周键帽怎么样', '2026-11-30')
+  return w && w.start === '2026-11-23' && w.end === '2026-11-29'
+})())
+check('上个月时间窗是上一自然月', (() => {
+  const w = parseQueryTimeWindow('上个月图书馆', '2026-11-30')
+  return w && w.start === '2026-10-01' && w.end === '2026-10-31'
+})())
+check('那天要带上可解析日期', parseQueryTimeWindow('那天怎么样', '2026-11-30') == null && parseQueryTimeWindow('11月2日那天的夜灯', '2026-11-30')?.start === '2026-11-02')
+check('弱查询解析不出时间窗', parseQueryTimeWindow('嗯', '2026-11-30') == null)
 check('回忆口吻能识别', isRecallCue('还记得上次面试吗') && isRecallCue('你之前答应过的'))
 check('空泛回忆问法', isGenericRecall('这几天过得怎么样') && isGenericRecall('还记得之前说的那件事吗') && isGenericRecall('那件事'))
 check('带具体对象的回忆不是空泛问法', !isGenericRecall('还记得上次那盏夜灯吗') && !isGenericRecall('面试准备得怎么样了'))
@@ -94,6 +110,7 @@ const corpus = {
     '2026-11-30': ['他在改课程实验'],
   },
   warm: {
+    '2026-10-18': '他去过一次图书馆，借了两本书',
     '2026-11-02': '他让我挑个三十块以内的夜灯，要暖光不要感应的',
     '2026-11-10': '楼下那只猫又来了，他让我给它起名字',
     '2026-11-20': '他准备过一阵子的面试，一直在看题',
@@ -174,6 +191,81 @@ console.log('单字/半截线索与同义转述也能召回')
     const packed = [...sel.warm, ...sel.cold, ...sel.recalled].map(x => (x.day || '') + x.text).join('|')
     check(`「${q}」仍走最近窗口`, sel.weak && sel.recalled.length === 0 && sel.warm.every(x => x.day >= '2026-11-27'))
     check(`「${q}」不翻面试或夜灯`, !/面试|夜灯/.test(packed), packed.slice(0, 180))
+  }
+}
+
+console.log('第四批：同义降权、不凑数、扩别名、时间窗、对照')
+{
+  const docs = [
+    { text: '他准备去找工作，投了几份简历', daysAgo: 10 },
+    { text: '他准备过一阵子的面试，一直在看题', daysAgo: 10 },
+    { text: '楼下那只猫又来了', daysAgo: 10 },
+  ]
+  const scored = scoreDocuments('找工作那事', docs)
+  const exact = scored.find(d => /找工作/.test(d.text))
+  const alias = scored.find(d => /面试/.test(d.text) && !/找工作/.test(d.text))
+  const other = scored.find(d => /猫/.test(d.text))
+  check('同义命中分低于精确命中', exact && alias && exact.score > alias.score, `exact=${exact?.score} alias=${alias?.score}`)
+  check('同义权重是 0.55', ALIAS_HIT_WEIGHT === 0.55)
+  check('无关文档分更低', other && alias.score > other.score, `alias=${alias?.score} other=${other?.score}`)
+
+  const job = selectMemoryItems({ ...corpus, query: '找工作那事' })
+  const jobPacked = [...job.warm, ...job.cold, ...job.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('有面试命中时不拿最近窗口凑数', !/键帽|晚饭|外设|课程实验|吃饭|没聊几句/.test(jobPacked), jobPacked.slice(0, 200))
+
+  const lamp = selectMemoryItems({ ...corpus, query: '台灯呢' })
+  const lampPacked = [...lamp.warm, ...lamp.cold, ...lamp.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('「台灯呢」能召回夜灯', /夜灯/.test(lampPacked), lampPacked.slice(0, 180))
+  check('「台灯呢」不误召面试', !/面试/.test(lampPacked), lampPacked.slice(0, 180))
+
+  const kb = selectMemoryItems({ ...corpus, query: '键盘后来怎么样了' })
+  const kbPacked = [...kb.warm, ...kb.cold, ...kb.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('「键盘后来怎么样了」能召回键帽或外设', /键帽|外设/.test(kbPacked), kbPacked.slice(0, 180))
+
+  const work = selectMemoryItems({ ...corpus, query: '工作还顺利吗' })
+  const workPacked = [...work.warm, ...work.cold, ...work.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('一词多义：问「工作」不硬召面试', !/面试/.test(workPacked), workPacked.slice(0, 180))
+
+  const lastWeek = selectMemoryItems({ ...corpus, query: '上周键帽怎么样了' })
+  const lwPacked = [...lastWeek.warm, ...lastWeek.cold, ...lastWeek.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('上周键帽落在 11-27', lastWeek.warm.some(x => x.day === '2026-11-27') || /键帽/.test(lwPacked), lwPacked.slice(0, 180))
+  check('上周不翻 11-02 夜灯或 11-20 面试', !/夜灯|面试/.test(lwPacked), lwPacked.slice(0, 180))
+
+  const lastMonth = selectMemoryItems({ ...corpus, query: '上个月图书馆怎么样了' })
+  const lmPacked = [...lastMonth.warm, ...lastMonth.cold, ...lastMonth.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('上个月能召回 10-18 图书馆', lastMonth.warm.some(x => x.day === '2026-10-18') || /图书馆/.test(lmPacked), lmPacked.slice(0, 180))
+  check('上个月不翻夜灯或面试', !/夜灯|面试/.test(lmPacked), lmPacked.slice(0, 180))
+
+  const thatDay = selectMemoryItems({ ...corpus, query: '11月2日那天的夜灯' })
+  const tdPacked = [...thatDay.warm, ...thatDay.cold, ...thatDay.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('11月2日那天能召回夜灯', /夜灯/.test(tdPacked) && thatDay.warm.every(x => !x.day || x.day === '2026-11-02'), tdPacked.slice(0, 180))
+  check('11月2日那天不带面试', !/面试/.test(tdPacked), tdPacked.slice(0, 180))
+
+  const extra = selectMemoryItems({
+    ...corpus,
+    query: '茶托还在吗',
+    aliasGroups: [['杯垫', '茶托']],
+  })
+  const exPacked = [...extra.warm, ...extra.cold, ...extra.recalled].map(x => x.text).join('|')
+  // 语料里没有杯垫；这里只证明配置追加会展开，且不会把面试卷进来。
+  check('配置别名可以追加', expandQuery('茶托还在吗', [['杯垫', '茶托']]).includes('杯垫'))
+  check('配置别名不会误召面试', !/面试/.test(exPacked), exPacked.slice(0, 180))
+
+  // 配置追加后，合成条目能被召回
+  const withPad = selectMemoryItems({
+    ...corpus,
+    warm: { ...corpus.warm, '2026-10-01': '那天他在挑青瓷色的杯垫' },
+    query: '茶托还在吗',
+    aliasGroups: [['杯垫', '茶托']],
+  })
+  const padPacked = [...withPad.warm, ...withPad.cold, ...withPad.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('追加别名后茶托能召回杯垫', /杯垫/.test(padPacked), padPacked.slice(0, 180))
+
+  for (const q of ['嗯', '这几天怎么样']) {
+    const sel = selectMemoryItems({ ...corpus, query: q })
+    const packed = [...sel.warm, ...sel.cold, ...sel.recalled].map(x => (x.day || '') + x.text).join('|')
+    check(`时间窗不改变「${q}」弱查询`, sel.weak && sel.recalled.length === 0 && sel.warm.every(x => x.day >= '2026-11-27'))
+    check(`「${q}」仍不翻面试或夜灯`, !/面试|夜灯|图书馆/.test(packed), packed.slice(0, 180))
   }
 }
 

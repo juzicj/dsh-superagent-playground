@@ -476,7 +476,8 @@
   },
   "memory": {
     "enable": true,
-    "dreamTime": "00:10"
+    "dreamTime": "00:10",
+    "queryAliases": []
   },
   "mail": {
     "enable": false,

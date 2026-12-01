@@ -7390,6 +7390,7 @@ function memoryBlock(userId = cfg.policy.owner, query = '') {
     skipWarmDays,
     excludeTexts: openLoopExcludeTexts(),
     overflowPath: memoryOverflowPath(),
+    aliasGroups: cfg.memory?.queryAliases,
   })
   if (!sel.weak || sel.recall) {
     try {

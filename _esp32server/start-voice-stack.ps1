@@ -81,11 +81,9 @@ if (-not (Test-Listen 8990)) {
 if (-not (Test-Listen 8989)) {
     Write-Output '表情注入代理 (8989) 未运行，启动中...'
     # 2026-11-17：8989 要接局域网里的板子，Windows 防火墙是按"程序路径"放行的。
-    # 之前用 dshbox 那个 node.exe 起的，防火墙没有它的入站规则，
-    # 板子连 YOUR_PC_LAN_IP:8989 直接被挡（code 0x76）。
-    # nodejs 那份有 Public 入站放行，优先用它；没有再退回 dshbox。
-    $nodeExe = 'C:\Program Files\nodejs\node.exe'
-    if (-not (Test-Path $nodeExe)) { $nodeExe = 'C:\Program Files\dshbox\runtime\win-x64\node\node.exe' }
+    # dshbox 那份 node.exe 没有入站规则，板子连 8989 会被挡（code 0x76）。
+    # 若本机有官方 nodejs 就优先用它；找不到再退到 PATH 上的 node，不要因为缺绝对路径就起不来。
+    $nodeExe = Join-Path $env:ProgramFiles 'nodejs\node.exe'
     if (-not (Test-Path $nodeExe)) { $nodeExe = 'node' }
     Start-Hidden $nodeExe @((Join-Path $proxyDir 'emoji_ws_proxy.mjs'), '8989', '8990') `
         $root (Join-Path $root 'logs\emoji_proxy.log') (Join-Path $root 'logs\emoji_proxy.err')

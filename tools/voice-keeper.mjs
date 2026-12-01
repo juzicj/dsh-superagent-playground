@@ -30,10 +30,10 @@ const PYTHON = resolveFromRoot(ROOT,
 const NODE = process.execPath
 // 2026-11-17：8989 要接局域网里的板子，Windows 防火墙是按"程序路径"放行的。
 // dshbox 那份 node.exe 没有入站规则，板子连 8989 会被挡（code 0x76）。
-// nodejs 那份有 Public 放行，能用就优先用它起表情代理。
-const NODE_LAN = fs.existsSync('C:/Program Files/nodejs/node.exe')
-  ? 'C:/Program Files/nodejs/node.exe'
-  : NODE
+// 若本机装着官方 nodejs 且文件存在，优先用它（通常已有 Public 入站放行）；
+// 找不到就退回当前进程的 node / PATH，不要因为缺那个绝对路径就起不来。
+const NODE_OFFICIAL = path.join(process.env.ProgramFiles || 'C:/Program Files', 'nodejs', 'node.exe')
+const NODE_LAN = fs.existsSync(NODE_OFFICIAL) ? NODE_OFFICIAL : (NODE || 'node')
 const ONCE = process.argv.includes('--once')
 
 function log(line) {

@@ -17,6 +17,9 @@ import {
   isRecallCue,
   isGenericRecall,
   contentTokens,
+  chineseBigrams,
+  expandQuery,
+  queryContentTokens,
   selectMemoryItems,
   formatMemoryLines,
   evictToArchive,
@@ -118,6 +121,25 @@ function hasTopic(sel, re) {
     .some(x => re.test(String(x.text ?? '')) || re.test(String(x.day ?? '')))
 }
 
+/** 复现第二批结束时的弱查询判定（只认二字实词、无同义扩展），仅用于对照。 */
+function legacyContentTokens(text) {
+  const s = String(text || '').toLowerCase()
+  const out = []
+  for (const m of s.matchAll(/[a-z0-9]{2,}/g)) out.push(m[0])
+  out.push(...chineseBigrams(s, { skipCues: true }))
+  return out
+}
+function legacyIsWeakQuery(text) {
+  const s = String(text || '').replace(/\s+/g, '')
+  if (s === '') return true
+  if (/^(嗯+|啊+|哦+|哈+|嘿+|额+|哈哈+|呵呵+|嘿嘿+|好+|哦哦+|收到|在吗|你好|嗯嗯)+[?？。.!！～~]*$/.test(s)) return true
+  if (isGenericRecall(text)) return true
+  return legacyContentTokens(text).length < 1
+}
+function packedTopics(sel) {
+  return [...(sel.warm ?? []), ...(sel.cold ?? []), ...(sel.recalled ?? [])].map(x => x.text).join('|')
+}
+
 const queries = [
   {
     id: 'A',
@@ -138,6 +160,26 @@ const queries = [
     id: 'C',
     query: '夜灯呢',
     note: '短而具体。第二批已修正弱查询判定：只要有实词（夜灯）就不再因字数<4 而放弃检索，应能召回 11-02 附近的夜灯旧事。',
+  },
+  {
+    id: 'D',
+    query: '灯呢',
+    note: '第三批：单字线索。改前切不出二字实词，会被当成弱查询，错过夜灯；现在应召回 11-02 附近的夜灯旧事，且不翻面试。',
+  },
+  {
+    id: 'E',
+    query: '那盏灯',
+    note: '第三批：半截说法。记忆原文是「夜灯」，改前二字组「盏灯」对不上；现在应召回夜灯，且不翻面试。',
+  },
+  {
+    id: 'F',
+    query: '找工作那事',
+    note: '第三批：换一种说法。记忆原文是「面试」，改前词对不上；现在经同义/别名表应召回面试，且不翻夜灯。',
+  },
+  {
+    id: 'G',
+    query: '笔试准备得怎么样了',
+    note: '第三批：换一种说法。记忆原文是「面试」，改前词对不上；现在应召回面试，且不翻夜灯。',
   },
 ]
 
@@ -205,6 +247,39 @@ for (const q of queries) {
   console.log(`  现在能想到夜灯？ ${hasTopic(sel, /夜灯/) ? '能' : '不能'}`)
   console.log('')
 }
+
+console.log('========================================')
+console.log('第三批对照：改前会错过、改后能召回（同一份合成语料）')
+console.log('「改前」= 第二批结束时的规则：只认二字实词、没有同义/别名表，也不给单字半截线索加分。')
+console.log('「现在」= 当前 selectMemoryItems。')
+console.log('')
+{
+  const rows = [
+    { q: '灯呢', want: /夜灯/, avoid: /面试/, miss: '改前是弱查询，提示词里没有夜灯旧事' },
+    { q: '那盏灯', want: /夜灯/, avoid: /面试/, miss: '改前「盏灯」对不上「夜灯」，常召不回' },
+    { q: '找工作那事', want: /面试/, avoid: /夜灯/, miss: '改前没有同义表，词对不上「面试」' },
+    { q: '笔试准备得怎么样了', want: /面试/, avoid: /夜灯/, miss: '改前没有同义表，词对不上「面试」' },
+  ]
+  for (const row of rows) {
+    const sel = selectMemoryItems({ ...corpus, query: row.q })
+    const packed = packedTopics(sel)
+    const hit = row.want.test(packed)
+    const clean = !row.avoid.test(packed)
+    const now = hit && clean ? `能召回（weak=${sel.weak}）` : `未达到预期 packed=${packed.slice(0, 80)}`
+    console.log(`  问「${row.q}」`)
+    console.log(`    改前：${row.miss}；legacyWeak=${legacyIsWeakQuery(row.q)}  展开=${JSON.stringify(expandQuery(row.q))}`)
+    console.log(`    现在：${now}  contentTokens=${JSON.stringify(queryContentTokens(row.q))}`)
+  }
+  for (const q of ['嗯', '这几天怎么样']) {
+    const sel = selectMemoryItems({ ...corpus, query: q })
+    const packed = packedTopics(sel)
+    const ok = sel.weak && sel.recalled.length === 0 && !/面试|夜灯/.test(packed) && sel.warm.every(x => x.day >= '2026-11-27')
+    console.log(`  问「${q}」（回归）`)
+    console.log(`    改前：只走最近窗口，不翻面试或夜灯`)
+    console.log(`    现在：${ok ? '仍只走最近窗口，不翻面试或夜灯' : '回归失败 packed=' + packed.slice(0, 80)}`)
+  }
+}
+console.log('')
 
 console.log('========================================')
 console.log('演示结束。本脚本只读 lib/memory-retrieve.mjs，没有访问 state/ 或真实日志。')

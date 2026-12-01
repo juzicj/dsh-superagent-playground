@@ -14,6 +14,9 @@ import {
   isRecallCue,
   isGenericRecall,
   contentTokens,
+  contentUnigrams,
+  expandQuery,
+  queryContentTokens,
   scoreDocuments,
   selectMemoryItems,
   selectPersonFacts,
@@ -75,8 +78,12 @@ check('这几天怎么样是弱查询', isWeakQuery('这几天怎么样'))
 check('有内容不是弱查询', !isWeakQuery('那盏夜灯后来买了没'))
 check('短而具体不是弱查询', !isWeakQuery('夜灯呢') && !isWeakQuery('夜灯呢？') && !isWeakQuery('面试呢'))
 check('实词不少于 1 个就不是弱查询', contentTokens('夜灯呢').length >= 1 && contentTokens('键帽').includes('键帽'))
+check('单字或半截线索不是弱查询', !isWeakQuery('灯呢') && !isWeakQuery('那盏灯') && contentUnigrams('灯呢').includes('灯'))
+check('套话单字仍不是检索线索', isWeakQuery('怎么样') && isWeakQuery('那件事') && !contentUnigrams('怎么样').includes('怎'))
+check('同义扩展能补上面试', expandQuery('找工作那事').includes('面试') && queryContentTokens('笔试准备得怎么样了').includes('面试'))
+check('换一种说法不是弱查询', !isWeakQuery('找工作那事') && !isWeakQuery('笔试准备得怎么样了'))
 check('回忆口吻能识别', isRecallCue('还记得上次面试吗') && isRecallCue('你之前答应过的'))
-check('空泛回忆问法', isGenericRecall('这几天过得怎么样') && isGenericRecall('还记得之前说的那件事吗'))
+check('空泛回忆问法', isGenericRecall('这几天过得怎么样') && isGenericRecall('还记得之前说的那件事吗') && isGenericRecall('那件事'))
 check('带具体对象的回忆不是空泛问法', !isGenericRecall('还记得上次那盏夜灯吗') && !isGenericRecall('面试准备得怎么样了'))
 
 const corpus = {
@@ -98,6 +105,11 @@ const corpus = {
     '他怕被人说没用',
     '夜灯他要暖光，不要感应开关',
     '面试会让他提前紧张好几天',
+    '他不喜欢被连着追问同一件事',
+    '外设他换了键帽还在适应',
+    '晚饭他随口问问就过了',
+    '他最近说话比较少',
+    '课程实验这件事还在进行',
   ],
   digests: {
     '2026-11-02': { facts: ['挑三十块以内暖光夜灯'], open: ['夜灯还没下单'], rules: [] },
@@ -138,6 +150,30 @@ console.log('短而具体的问法能召回')
   for (const q of ['嗯', '哈哈', '这几天怎么样']) {
     const sel = selectMemoryItems({ ...corpus, query: q })
     check(`「${q}」不翻旧账`, sel.recalled.length === 0 && sel.warm.every(x => x.day >= '2026-11-27'), q + ' recalled=' + sel.recalled.length)
+  }
+}
+
+console.log('单字/半截线索与同义转述也能召回')
+{
+  for (const q of ['灯呢', '那盏灯']) {
+    const sel = selectMemoryItems({ ...corpus, query: q })
+    const packed = [...sel.warm, ...sel.cold, ...sel.recalled].map(x => (x.day || '') + x.text).join('|')
+    check(`「${q}」不是弱查询`, !sel.weak)
+    check(`「${q}」能召回夜灯`, /夜灯/.test(packed), packed.slice(0, 180))
+    check(`「${q}」不误召面试`, !/面试/.test(packed), packed.slice(0, 180))
+  }
+  for (const q of ['找工作那事', '笔试准备得怎么样了']) {
+    const sel = selectMemoryItems({ ...corpus, query: q })
+    const packed = [...sel.warm, ...sel.cold, ...sel.recalled].map(x => (x.day || '') + x.text).join('|')
+    check(`「${q}」不是弱查询`, !sel.weak)
+    check(`「${q}」能召回面试`, /面试/.test(packed), packed.slice(0, 180))
+    check(`「${q}」不误召夜灯`, !/夜灯/.test(packed), packed.slice(0, 180))
+  }
+  for (const q of ['嗯', '这几天怎么样']) {
+    const sel = selectMemoryItems({ ...corpus, query: q })
+    const packed = [...sel.warm, ...sel.cold, ...sel.recalled].map(x => (x.day || '') + x.text).join('|')
+    check(`「${q}」仍走最近窗口`, sel.weak && sel.recalled.length === 0 && sel.warm.every(x => x.day >= '2026-11-27'))
+    check(`「${q}」不翻面试或夜灯`, !/面试|夜灯/.test(packed), packed.slice(0, 180))
   }
 }
 

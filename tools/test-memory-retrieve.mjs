@@ -21,6 +21,13 @@ import {
   parseQueryTimeWindow,
   ALIAS_EXPAND_LIMIT,
   ALIAS_HIT_WEIGHT,
+  WEAK_UNIGRAMS,
+  OLD_MEMORY_LIMIT,
+  MIN_TOP_SCORE_GAP,
+  originalQueryConcepts,
+  queryConceptCoverage,
+  isDistinctiveMatch,
+  admitMemoryHits,
   scoreDocuments,
   selectMemoryItems,
   selectPersonFacts,
@@ -267,6 +274,78 @@ console.log('第四批：同义降权、不凑数、扩别名、时间窗、对�
     check(`时间窗不改变「${q}」弱查询`, sel.weak && sel.recalled.length === 0 && sel.warm.every(x => x.day >= '2026-11-27'))
     check(`「${q}」仍不翻面试或夜灯`, !/面试|夜灯|图书馆/.test(packed), packed.slice(0, 180))
   }
+}
+
+console.log('加码：门闸、薄语料、后来问法')
+{
+  const jobConcepts = originalQueryConcepts('找工作那事')
+  check('找工作那事的原始概念含面试一组', jobConcepts.some(terms => terms.includes('找工作') && terms.includes('面试')))
+  check('套话单字事不单独成概念', !jobConcepts.some(terms => terms.length === 1 && terms[0] === '事'))
+  check('覆盖率按原始概念计算满覆盖', queryConceptCoverage('找工作那事', ['他准备过一阵子的面试，一直在看题']) === 1)
+  check('灯呢对夜灯是有区分度的命中', isDistinctiveMatch('灯呢', '他让我挑个三十块以内的夜灯'))
+  check('事不能把这件事当成有区分度命中', !isDistinctiveMatch('找工作那事', '课程实验这件事还在进行'))
+  check('面试别名是有区分度命中', isDistinctiveMatch('找工作那事', '他准备过一阵子的面试，一直在看题'))
+  check('旧事默认上限是 2', OLD_MEMORY_LIMIT === 2)
+  check('分差阈值已设定', MIN_TOP_SCORE_GAP === 0.2)
+  check('事是虚字单字', WEAK_UNIGRAMS.has('事') && !WEAK_UNIGRAMS.has('灯'))
+
+  const close = admitMemoryHits([
+    { text: '课程实验这件事还在进行', score: 1.13, layer: 'cold' },
+    { text: '他不喜欢被连着追问同一件事', score: 1.10, layer: 'cold' },
+    { text: '他准备过一阵子的面试，一直在看题', score: 0.52, layer: 'warm' },
+  ], '找工作那事')
+  check('有别名命中时必须收录面试', close.some(x => /面试/.test(x.text)))
+  check('分差过小的套话单字项要放弃', !close.some(x => /课程实验|同一件事/.test(x.text)), close.map(x => x.text).join('|'))
+
+  const empty = admitMemoryHits([
+    { text: '课程实验这件事还在进行', score: 0.9, layer: 'cold' },
+    { text: '晚饭他随口问问就过了', score: 0.85, layer: 'cold' },
+  ], '找工作那事')
+  check('没有真命中就空着不凑数', empty.length === 0)
+
+  const thin = {
+    today: '2026-11-30',
+    yesterday: '2026-11-29',
+    hot: {
+      '2026-11-29': ['他今晚问了晚饭吃什么'],
+      '2026-11-30': ['他在改课程实验'],
+    },
+    warm: {
+      '2026-11-20': '他准备过一阵子的面试，一直在看题',
+      '2026-11-28': '今天没聊几句，他好像有点忙',
+      '2026-11-29': '晚上随便说了说吃饭的事',
+    },
+    cold: [
+      '课程实验这件事还在进行',
+      '晚饭他随口问问就过了',
+    ],
+  }
+  const thinJob = selectMemoryItems({ ...thin, query: '找工作那事' })
+  const thinJobPacked = [...thinJob.warm, ...thinJob.cold, ...thinJob.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('薄语料找工作能召回面试', /面试/.test(thinJobPacked), thinJobPacked.slice(0, 180))
+  check('薄语料找工作不带课程实验或晚饭', !/课程实验|晚饭|吃饭/.test(thinJobPacked), thinJobPacked.slice(0, 180))
+  check('薄语料找工作覆盖率大于 0', thinJob.coverage > 0)
+
+  const thinPad = selectMemoryItems({
+    ...thin,
+    warm: { ...thin.warm, '2026-10-01': '那天他在挑青瓷色的杯垫' },
+    query: '茶托还在吗',
+    aliasGroups: [['杯垫', '茶托']],
+  })
+  const thinPadPacked = [...thinPad.warm, ...thinPad.cold, ...thinPad.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('薄语料茶托能召回杯垫', /杯垫/.test(thinPadPacked), thinPadPacked.slice(0, 180))
+  check('薄语料茶托不带课程实验或晚饭', !/课程实验|晚饭|吃饭/.test(thinPadPacked), thinPadPacked.slice(0, 180))
+
+  const later = selectMemoryItems({ ...corpus, query: '键帽后来怎么样了' })
+  const laterPacked = [...later.warm, ...later.cold, ...later.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('「键帽后来怎么样了」不是弱查询', !later.weak)
+  check('「键帽后来怎么样了」能召回键帽或外设', /键帽|外设/.test(laterPacked), laterPacked.slice(0, 180))
+  check('「键帽后来怎么样了」不翻夜灯或面试', !/夜灯|面试/.test(laterPacked), laterPacked.slice(0, 180))
+  check('「键帽后来怎么样了」不拿课程实验或晚饭凑数', !/课程实验|晚饭|吃饭/.test(laterPacked), laterPacked.slice(0, 180))
+
+  const job = selectMemoryItems({ ...corpus, query: '找工作那事' })
+  const oldCount = [...job.warm, ...job.cold, ...job.recalled].length
+  check('旧事默认少带不超过上限', oldCount <= OLD_MEMORY_LIMIT, 'got ' + oldCount)
 }
 
 console.log('回忆口吻 + 面试')

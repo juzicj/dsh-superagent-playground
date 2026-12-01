@@ -204,6 +204,16 @@ const queries = [
     query: '上个月图书馆怎么样了',
     note: '第四批：时间窗。应召回 10-18 图书馆，不翻夜灯或面试。',
   },
+  {
+    id: 'L',
+    query: '键帽后来怎么样了',
+    note: '加码：带对象的「后来」问法。应召回键帽或外设，不翻夜灯/面试，也不拿最近吃饭或课程实验凑数。',
+  },
+  {
+    id: 'M',
+    query: '11月2日那天的夜灯',
+    note: '加码：时间窗先全量打分再过滤，应召回 11-02 夜灯，不因窗内 IDF 塌缩召空，也不带面试。',
+  },
 ]
 
 console.log('========================================')
@@ -331,6 +341,51 @@ console.log('')
   const ok = sel.weak && !/面试|夜灯|图书馆/.test(packed)
   console.log('  问「嗯」（弱查询不能因时间窗翻旧账）')
   console.log(`    现在：${ok ? '仍只走最近窗口' : '回归失败 packed=' + packed.slice(0, 80)}`)
+  const later = selectMemoryItems({ ...corpus, query: '键帽后来怎么样了' })
+  const laterPacked = packedTopics(later)
+  const laterOk = /键帽|外设/.test(laterPacked) && !/夜灯|面试|课程实验|晚饭/.test(laterPacked)
+  console.log('  问「键帽后来怎么样了」')
+  console.log('    改前：若把「后来怎么样了」当空泛问法或凑近条，会错过键帽或带上晚饭')
+  console.log(`    现在：${laterOk ? '能召回键帽/外设，且不凑课程实验或晚饭' : '未达到预期 packed=' + laterPacked.slice(0, 100)}`)
+}
+console.log('')
+console.log('========================================')
+console.log('加码对照：薄语料（最近只有吃饭/课程实验，旧事里才有面试或杯垫）')
+console.log('「改前」= 同义分过不了 0.8 时，用最近温/冷窗口凑数，包里会出现课程实验或晚饭。')
+console.log('「现在」= 有区分度的别名命中必须收录，没有真命中宁可少带，不再凑数。')
+console.log('')
+{
+  const thin = {
+    today: TODAY,
+    yesterday: YESTERDAY,
+    hot: corpus.hot,
+    warm: {
+      '2026-11-20': '他准备过一阵子的面试，一直在看题',
+      '2026-11-28': '今天没聊几句，他好像有点忙',
+      '2026-11-29': '晚上随便说了说吃饭的事',
+    },
+    cold: [
+      '课程实验这件事还在进行',
+      '晚饭他随口问问就过了',
+    ],
+  }
+  const job = selectMemoryItems({ ...thin, query: '找工作那事' })
+  const jobPacked = packedTopics(job)
+  const jobOk = /面试/.test(jobPacked) && !/课程实验|晚饭|吃饭/.test(jobPacked)
+  console.log('  问「找工作那事」（薄语料）')
+  console.log('    改前：面试同义分约 0.52，过不了 0.8，包里会被课程实验/「同一件事」或最近晚饭占住')
+  console.log(`    现在：${jobOk ? '召回面试，且不出现课程实验或晚饭' : '未达到预期 packed=' + jobPacked.slice(0, 120)}  覆盖率=${job.coverage}`)
+  const pad = selectMemoryItems({
+    ...thin,
+    warm: { ...thin.warm, '2026-10-01': '那天他在挑青瓷色的杯垫' },
+    query: '茶托还在吗',
+    aliasGroups: [['杯垫', '茶托']],
+  })
+  const padPacked = packedTopics(pad)
+  const padOk = /杯垫/.test(padPacked) && !/课程实验|晚饭|吃饭/.test(padPacked)
+  console.log('  问「茶托还在吗」（薄语料，配置别名 茶托→杯垫）')
+  console.log('    改前：别名正分约 0.38，过不了 0.8，被当成无命中，再用最近温/冷凑数')
+  console.log(`    现在：${padOk ? '召回杯垫，且不出现课程实验或晚饭' : '未达到预期 packed=' + padPacked.slice(0, 120)}  覆盖率=${pad.coverage}`)
 }
 console.log('')
 

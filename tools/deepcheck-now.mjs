@@ -24,6 +24,7 @@ const rpt = await deepCheck({
   allowUsers: cfg.policy?.allowUsers ?? [],
   voiceCache: resolveFromRoot(ROOT, cfg.voice?.cacheDir || 'voice-cache'),
   dayKey,
+  rvcDir: resolveFromRoot(ROOT, cfg.rvc?.dir || ''),
 })
 const text = formatDeep(rpt, `${dayKey} ${pad(now.getHours())}:${pad(now.getMinutes())}`)
   + '\n\n【机器可读】' + JSON.stringify({

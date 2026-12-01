@@ -389,6 +389,9 @@ const cfg = {
   personality: {
     enable: config.personality?.enable ?? true,
   },
+  rvc: {
+    dir: config.rvc?.dir || '',
+  },
   songRec: {
     enable: config.songRec?.enable ?? true,
     at: config.songRec?.at ?? '20:00',
@@ -501,6 +504,7 @@ resolveCfgPaths(cfg.voice, ['python', 'powershell', 'ffmpeg', 'cacheDir'])
 resolveCfgPaths(cfg.voice?.breeze, ['exe', 'model', 'modelsDir', 'refAudio', 'outDir'])
 resolveCfgPaths(cfg.ocr, ['python'])
 resolveCfgPaths(cfg.asr, ['exe', 'model'])
+resolveCfgPaths(cfg.rvc, ['dir'])
 
 fs.mkdirSync(cfg.dsh.home, { recursive: true })
 
@@ -11427,6 +11431,7 @@ server.listen(cfg.listen.port, cfg.listen.host, () => {
           allowUsers: cfg.policy.allowUsers,
           voiceCache: cfg.voice.cacheDir || path.join(ROOT, 'voice-cache'),
           dayKey: today,
+          rvcDir: cfg.rvc?.dir || '',
         })
         const text = formatDeep(rpt, today)
         log(`SELFCHECK 深度体检完成，用时 ${((Date.now() - t0) / 1000).toFixed(1)} 秒\n` + text)

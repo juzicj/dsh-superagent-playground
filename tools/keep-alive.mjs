@@ -293,6 +293,11 @@ function sendQrMail(reason) {
 // 现在用**排他创建**做锁：O_EXCL 在 NTFS 上是原子的，只有一个能建成功。
 // 锁里放着持有者的 pid；持有者死了就删锁重试。
 const LOCK = ROOT + '/state/keepalive.lock'
+// 新落地时可能还没有 logs/、state/。不先建目录的话，写锁失败会静默 exit 0，看起来像守护没拉起。
+for (const dir of [ROOT + '/logs', ROOT + '/state']) {
+  try { fs.mkdirSync(dir, { recursive: true }) } catch {}
+}
+
 
 function holderAlive(pid) {
   if (!pid) return false

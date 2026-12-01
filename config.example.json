@@ -540,6 +540,9 @@
     "stickerLimit": 300,
     "sessionKeepDays": 60
   },
+  "rvc": {
+    "dir": ""
+  },
   "songRec": {
     "enable": true,
     "at": "20:00",

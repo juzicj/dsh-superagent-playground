@@ -140,7 +140,7 @@ function legacyIsWeakQuery(text) {
   return legacyContentTokens(text).length < 1
 }
 function packedTopics(sel) {
-  return [...(sel.warm ?? []), ...(sel.cold ?? []), ...(sel.recalled ?? [])].map(x => x.text).join('|')
+  return [...(sel.hot ?? []), ...(sel.warm ?? []), ...(sel.cold ?? []), ...(sel.recalled ?? [])].map(x => x.text).join('|')
 }
 
 const queries = [
@@ -324,6 +324,7 @@ console.log('')
     { q: '工作还顺利吗', want: null, avoid: /面试/, miss: '改前若把「工作」当成「找工作」，会误召面试' },
     { q: '上周键帽怎么样了', want: /键帽/, avoid: /夜灯|面试/, miss: '改前没有上周时间窗，可能翻到更早的夜灯或面试' },
     { q: '上个月图书馆怎么样了', want: /图书馆/, avoid: /夜灯|面试/, miss: '改前没有上个月时间窗' },
+    { q: '昨天的晚饭怎么样了', want: /晚饭|吃饭/, avoid: /夜灯|面试|图书馆|键帽/, miss: '改前已能解析昨天，但缺用例；也可能把更早旧事带进来' },
   ]
   for (const row of rows) {
     const sel = selectMemoryItems({ ...corpus, query: row.q })
@@ -352,7 +353,7 @@ console.log('')
 console.log('========================================')
 console.log('加码对照：薄语料（最近只有吃饭/课程实验，旧事里才有面试或杯垫）')
 console.log('「改前」= 同义分过不了 0.8 时，用最近温/冷窗口凑数，包里会出现课程实验或晚饭。')
-console.log('「现在」= 有区分度的别名命中必须收录，没有真命中宁可少带，不再凑数。')
+console.log('「现在」= 有区分度的别名命中必须收录，没有真命中宁可少带，不再凑数；已有旧事命中时热记忆也走门闸，打包把热记忆算进去。')
 console.log('')
 {
   const thin = {

@@ -104,6 +104,10 @@ check('上个月时间窗是上一自然月', (() => {
   return w && w.start === '2026-10-01' && w.end === '2026-10-31'
 })())
 check('那天要带上可解析日期', parseQueryTimeWindow('那天怎么样', '2026-11-30') == null && parseQueryTimeWindow('11月2日那天的夜灯', '2026-11-30')?.start === '2026-11-02')
+check('昨天时间窗是前一日', (() => {
+  const w = parseQueryTimeWindow('昨天的晚饭怎么样了', '2026-11-30')
+  return w && w.start === '2026-11-29' && w.end === '2026-11-29' && w.label === '昨天'
+})())
 check('弱查询解析不出时间窗', parseQueryTimeWindow('嗯', '2026-11-30') == null)
 check('回忆口吻能识别', isRecallCue('还记得上次面试吗') && isRecallCue('你之前答应过的'))
 check('空泛回忆问法', isGenericRecall('这几天过得怎么样') && isGenericRecall('还记得之前说的那件事吗') && isGenericRecall('那件事'))
@@ -248,6 +252,16 @@ console.log('第四批：同义降权、不凑数、扩别名、时间窗、对�
   check('11月2日那天能召回夜灯', /夜灯/.test(tdPacked) && thatDay.warm.every(x => !x.day || x.day === '2026-11-02'), tdPacked.slice(0, 180))
   check('11月2日那天不带面试', !/面试/.test(tdPacked), tdPacked.slice(0, 180))
 
+  const yest = selectMemoryItems({ ...corpus, query: '昨天的晚饭怎么样了' })
+  const yestPacked = [...yest.hot, ...yest.warm, ...yest.cold, ...yest.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('昨天能落到昨天那条', yest.hot.some(x => x.day === '2026-11-29' && /晚饭/.test(x.text)) || yest.warm.some(x => x.day === '2026-11-29' && /吃饭|晚饭/.test(x.text)) || yest.recalled.some(x => x.day === '2026-11-29' && /晚饭/.test(x.text)), yestPacked.slice(0, 180))
+  check('昨天不把更早的旧事带进来', !/夜灯|面试|图书馆|键帽/.test(yestPacked) && [...yest.hot, ...yest.warm, ...yest.recalled].every(x => !x.day || x.day === '2026-11-29'), yestPacked.slice(0, 180))
+  for (const q of ['嗯', '这几天怎么样']) {
+    const weakSel = selectMemoryItems({ ...corpus, query: q })
+    const weakPacked = [...weakSel.hot, ...weakSel.warm, ...weakSel.cold, ...weakSel.recalled].map(x => (x.day || '') + x.text).join('|')
+    check(`弱查询「${q}」不因时间窗翻旧账`, weakSel.weak && weakSel.recalled.length === 0 && weakSel.warm.every(x => x.day >= '2026-11-27') && !/面试|夜灯|图书馆/.test(weakPacked), weakPacked.slice(0, 180))
+  }
+
   const extra = selectMemoryItems({
     ...corpus,
     query: '茶托还在吗',
@@ -321,7 +335,7 @@ console.log('加码：门闸、薄语料、后来问法')
     ],
   }
   const thinJob = selectMemoryItems({ ...thin, query: '找工作那事' })
-  const thinJobPacked = [...thinJob.warm, ...thinJob.cold, ...thinJob.recalled].map(x => (x.day || '') + x.text).join('|')
+  const thinJobPacked = [...thinJob.hot, ...thinJob.warm, ...thinJob.cold, ...thinJob.recalled].map(x => (x.day || '') + x.text).join('|')
   check('薄语料找工作能召回面试', /面试/.test(thinJobPacked), thinJobPacked.slice(0, 180))
   check('薄语料找工作不带课程实验或晚饭', !/课程实验|晚饭|吃饭/.test(thinJobPacked), thinJobPacked.slice(0, 180))
   check('薄语料找工作覆盖率大于 0', thinJob.coverage > 0)
@@ -332,12 +346,12 @@ console.log('加码：门闸、薄语料、后来问法')
     query: '茶托还在吗',
     aliasGroups: [['杯垫', '茶托']],
   })
-  const thinPadPacked = [...thinPad.warm, ...thinPad.cold, ...thinPad.recalled].map(x => (x.day || '') + x.text).join('|')
+  const thinPadPacked = [...thinPad.hot, ...thinPad.warm, ...thinPad.cold, ...thinPad.recalled].map(x => (x.day || '') + x.text).join('|')
   check('薄语料茶托能召回杯垫', /杯垫/.test(thinPadPacked), thinPadPacked.slice(0, 180))
   check('薄语料茶托不带课程实验或晚饭', !/课程实验|晚饭|吃饭/.test(thinPadPacked), thinPadPacked.slice(0, 180))
 
   const later = selectMemoryItems({ ...corpus, query: '键帽后来怎么样了' })
-  const laterPacked = [...later.warm, ...later.cold, ...later.recalled].map(x => (x.day || '') + x.text).join('|')
+  const laterPacked = [...later.hot, ...later.warm, ...later.cold, ...later.recalled].map(x => (x.day || '') + x.text).join('|')
   check('「键帽后来怎么样了」不是弱查询', !later.weak)
   check('「键帽后来怎么样了」能召回键帽或外设', /键帽|外设/.test(laterPacked), laterPacked.slice(0, 180))
   check('「键帽后来怎么样了」不翻夜灯或面试', !/夜灯|面试/.test(laterPacked), laterPacked.slice(0, 180))

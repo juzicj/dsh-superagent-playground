@@ -21,6 +21,7 @@ import {
   expandQuery,
   queryContentTokens,
   parseQueryTimeWindow,
+  isTimeWindowOnlyQuery,
   aliasPhrases,
   selectMemoryItems,
   formatMemoryLines,
@@ -387,6 +388,82 @@ console.log('')
   console.log('  问「茶托还在吗」（薄语料，配置别名 茶托→杯垫）')
   console.log('    改前：别名正分约 0.38，过不了 0.8，被当成无命中，再用最近温/冷凑数')
   console.log(`    现在：${padOk ? '召回杯垫，且不出现课程实验或晚饭' : '未达到预期 packed=' + padPacked.slice(0, 120)}  覆盖率=${pad.coverage}`)
+}
+console.log('')
+
+console.log('========================================')
+console.log('第五批对照：时间窗仅查询、单字/套话误伤、弱重叠（独立合成语料）')
+console.log('「改前」= 第四批加码后：有旧事命中时热记忆也走门闸；单字可半截命中；后来等套话仍当实词。')
+console.log('')
+{
+  const dayCorpus = {
+    today: '2026-12-02',
+    yesterday: '2026-12-01',
+    hot: {
+      '2026-12-01': ['他说自己真没用，我让他收回去'],
+      '2026-12-02': ['今天在写实验报告'],
+    },
+    warm: {
+      '2026-12-01': '昨晚几点睡还没答，白天还聊过别的',
+    },
+    cold: [],
+    digests: {
+      '2026-12-01': { facts: ['昨晚几点睡还没答'], open: [], rules: [] },
+    },
+  }
+  for (const q of ['昨天', '昨日']) {
+    const sel = selectMemoryItems({ ...dayCorpus, query: q })
+    const packed = packedTopics(sel)
+    const ok = /真没用|收回去/.test(packed) && /昨晚/.test(packed) && !/实验报告/.test(packed)
+    const win = parseQueryTimeWindow(q, '2026-12-02')
+    console.log(`  问「${q}」`)
+    console.log('    改前：时间窗对，但「昨晚」摘要先成为旧事命中，把当日主要热记忆门掉')
+    console.log(`    现在：${ok ? '当日主事件进包，摘要仍在，且不带今天的实验报告' : '未达到预期 packed=' + packed.slice(0, 160)}  时间窗仅查询=${isTimeWindowOnlyQuery(q, '2026-12-02')}  窗=${win ? win.start : '无'}`)
+  }
+
+  const tea = selectMemoryItems({
+    today: '2026-12-02',
+    yesterday: '2026-12-01',
+    hot: { '2026-12-01': ['昨天随口说了晚饭'], '2026-12-02': ['今天在写实验报告'] },
+    warm: { '2026-11-15': '他下午点了一杯奶茶' },
+    cold: ['课程实验这件事还在进行'],
+    query: '茶托',
+  })
+  const teaPacked = packedTopics(tea)
+  console.log('  问「茶托」（语料里只有奶茶，没有茶托）')
+  console.log('    改前：单字「茶」打上「奶茶」')
+  console.log(`    现在：${!/奶茶/.test(teaPacked) ? '不会因单字茶打上奶茶' : '未达到预期 packed=' + teaPacked.slice(0, 120)}`)
+
+  const later = selectMemoryItems({
+    today: '2026-12-02',
+    yesterday: '2026-12-01',
+    hot: { '2026-12-01': ['昨天随口说了晚饭'], '2026-12-02': ['今天在写实验报告'] },
+    warm: {
+      '2026-11-20': '他最近在弄外设，还在适应',
+      '2026-11-28': '后来我们去逛了街，随便记了一笔',
+      '2026-11-29': '后来他又提起天气，没有别的事',
+    },
+    cold: ['课程实验这件事还在进行'],
+    query: '键帽后来怎么样了',
+  })
+  const laterPacked = packedTopics(later)
+  const laterOk = /外设/.test(laterPacked) && !/逛了街|天气|课程实验|晚饭|吃饭|实验报告/.test(laterPacked)
+  console.log('  问「键帽后来怎么样了」（正确条只有外设，另有两条后来日记）')
+  console.log('    改前：「后来」抢先命中无关日记，别名可对上的外设被挤出最终包')
+  console.log(`    现在：${laterOk ? '外设进包，后来日记和晚饭没有挤进来' : '未达到预期 packed=' + laterPacked.slice(0, 160)}`)
+
+  const work = selectMemoryItems({
+    today: '2026-12-02',
+    yesterday: '2026-12-01',
+    hot: { '2026-12-01': ['今天实习项目还在推进'], '2026-12-02': ['今天在写实验报告'] },
+    warm: { '2026-11-29': '他去便利店买了点东西' },
+    cold: ['课程实验这件事还在进行'],
+    query: '工作还顺利吗',
+  })
+  const workPacked = packedTopics(work)
+  console.log('  问「工作还顺利吗」（语料里有便利店，以及词面对不上的实习）')
+  console.log('    改前：「顺利」的「利」弱命中「便利店」')
+  console.log(`    现在：${!/便利店/.test(workPacked) && !/面试/.test(workPacked) ? '不取便利店，也不把工作展开成面试' : '未达到预期 packed=' + workPacked.slice(0, 120)}  覆盖率=${work.coverage}`)
 }
 console.log('')
 

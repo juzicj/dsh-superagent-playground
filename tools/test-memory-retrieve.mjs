@@ -19,6 +19,9 @@ import {
   queryContentTokens,
   aliasPhrases,
   parseQueryTimeWindow,
+  isTimeWindowOnlyQuery,
+  stripQueryTimeWindowTerms,
+  boundStrongQueryUnigrams,
   ALIAS_EXPAND_LIMIT,
   ALIAS_HIT_WEIGHT,
   WEAK_UNIGRAMS,
@@ -360,6 +363,106 @@ console.log('加码：门闸、薄语料、后来问法')
   const job = selectMemoryItems({ ...corpus, query: '找工作那事' })
   const oldCount = [...job.warm, ...job.cold, ...job.recalled].length
   check('旧事默认少带不超过上限', oldCount <= OLD_MEMORY_LIMIT, 'got ' + oldCount)
+}
+
+console.log('第五批：时间窗仅查询、单字/套话误伤、弱重叠')
+{
+  check('昨日时间窗也是前一日', (() => {
+    const w = parseQueryTimeWindow('昨日', '2026-12-02')
+    return w && w.start === '2026-12-01' && w.end === '2026-12-01' && w.label === '昨天'
+  })())
+  check('光说昨天或昨日是时间窗仅查询', isTimeWindowOnlyQuery('昨天', '2026-12-02') && isTimeWindowOnlyQuery('昨日', '2026-12-02') && isTimeWindowOnlyQuery('昨天怎么样', '2026-12-02'))
+  check('昨天的晚饭不是时间窗仅查询', !isTimeWindowOnlyQuery('昨天的晚饭怎么样了', '2026-11-30'))
+  check('去掉时间词后晚饭还在', /晚饭/.test(stripQueryTimeWindowTerms('昨天的晚饭怎么样了')))
+  check('茶托不会因单字茶打上奶茶', !isDistinctiveMatch('茶托', '他下午点了一杯奶茶'))
+  check('顺利不会因单字利打上便利店', !isDistinctiveMatch('工作还顺利吗', '他去便利店买了点东西'))
+  check('灯呢对夜灯仍是有区分度命中', isDistinctiveMatch('灯呢', '他让我挑个三十块以内的夜灯'))
+  check('那盏灯对夜灯仍是有区分度命中', isDistinctiveMatch('那盏灯', '他让我挑个三十块以内的夜灯'))
+  check('键帽后来对外设是有区分度命中', isDistinctiveMatch('键帽后来怎么样了', '他最近在弄外设，还在适应'))
+  check('后来套话不能把无关日记当成有区分度命中', !isDistinctiveMatch('键帽后来怎么样了', '后来我们去逛了街，随便记了一笔'))
+  check('茶托的茶绑在二字词里', boundStrongQueryUnigrams('茶托').has('茶') && boundStrongQueryUnigrams('茶托').has('托'))
+  check('那盏灯的灯没有被量词绑死', !boundStrongQueryUnigrams('那盏灯').has('灯') && !boundStrongQueryUnigrams('灯呢').has('灯'))
+  check('茶托的概念是整词不是单字茶', originalQueryConcepts('茶托').some(terms => terms.includes('茶托')) && !originalQueryConcepts('茶托').some(terms => terms.length === 1 && terms[0] === '茶'))
+  check('工作还顺利吗的概念含顺利不含单字利', originalQueryConcepts('工作还顺利吗').some(terms => terms.includes('顺利')) && !originalQueryConcepts('工作还顺利吗').some(terms => terms.length === 1 && terms[0] === '利'))
+  check('奶茶覆盖不了茶托', queryConceptCoverage('茶托', ['他下午点了一杯奶茶']) === 0)
+  check('便利店覆盖不了工作顺利', queryConceptCoverage('工作还顺利吗', ['他去便利店买了点东西']) === 0)
+
+  const dayCorpus = {
+    today: '2026-12-02',
+    yesterday: '2026-12-01',
+    hot: {
+      '2026-12-01': ['他说自己真没用，我让他收回去'],
+      '2026-12-02': ['今天在写实验报告'],
+    },
+    warm: {
+      '2026-12-01': '昨晚几点睡还没答，白天还聊过别的',
+    },
+    cold: [],
+    digests: {
+      '2026-12-01': { facts: ['昨晚几点睡还没答'], open: [], rules: [] },
+    },
+  }
+  for (const q of ['昨天', '昨日']) {
+    const sel = selectMemoryItems({ ...dayCorpus, query: q })
+    const packed = [...sel.hot, ...sel.warm, ...sel.cold, ...sel.recalled].map(x => (x.day || '') + x.text).join('|')
+    check(`「${q}」不是弱查询`, !sel.weak)
+    check(`「${q}」能带上当天主要热记忆`, sel.hot.some(x => x.day === '2026-12-01' && /真没用|收回去/.test(x.text)), packed.slice(0, 220))
+    check(`「${q}」不把今天的事带进来`, !/实验报告/.test(packed) && [...sel.hot, ...sel.warm, ...sel.recalled].every(x => !x.day || x.day === '2026-12-01'), packed.slice(0, 220))
+    check(`「${q}」仍保留昨天摘要或温记忆`, sel.warm.some(x => x.day === '2026-12-01' && /昨晚/.test(x.text)) || sel.recalled.some(x => x.day === '2026-12-01' && /昨晚/.test(x.text)), packed.slice(0, 220))
+  }
+
+  const teaCorpus = {
+    today: '2026-12-02',
+    yesterday: '2026-12-01',
+    hot: {
+      '2026-12-01': ['昨天随口说了晚饭'],
+      '2026-12-02': ['今天在写实验报告'],
+    },
+    warm: {
+      '2026-11-15': '他下午点了一杯奶茶',
+    },
+    cold: ['课程实验这件事还在进行'],
+  }
+  const tea = selectMemoryItems({ ...teaCorpus, query: '茶托' })
+  const teaPacked = [...tea.hot, ...tea.warm, ...tea.cold, ...tea.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('查茶托不会因单字茶打上奶茶', !/奶茶/.test(teaPacked), teaPacked.slice(0, 220))
+
+  const laterCorpus = {
+    today: '2026-12-02',
+    yesterday: '2026-12-01',
+    hot: {
+      '2026-12-01': ['昨天随口说了晚饭'],
+      '2026-12-02': ['今天在写实验报告'],
+    },
+    warm: {
+      '2026-11-20': '他最近在弄外设，还在适应',
+      '2026-11-28': '后来我们去逛了街，随便记了一笔',
+      '2026-11-29': '后来他又提起天气，没有别的事',
+    },
+    cold: ['课程实验这件事还在进行'],
+  }
+  const later5 = selectMemoryItems({ ...laterCorpus, query: '键帽后来怎么样了' })
+  const later5Packed = [...later5.hot, ...later5.warm, ...later5.cold, ...later5.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('「键帽后来怎么样了」别名外设应进最终包', /外设/.test(later5Packed), later5Packed.slice(0, 220))
+  check('「键帽后来怎么样了」不让后来套话挤掉外设', later5.warm.some(x => /外设/.test(x.text)) || later5.cold.some(x => /外设/.test(x.text)) || later5.recalled.some(x => /外设/.test(x.text)), later5Packed.slice(0, 220))
+  check('「键帽后来怎么样了」不拿逛街日记或晚饭凑数', !/逛了街|天气|课程实验|晚饭|吃饭|实验报告/.test(later5Packed), later5Packed.slice(0, 220))
+
+  const workCorpus = {
+    today: '2026-12-02',
+    yesterday: '2026-12-01',
+    hot: {
+      '2026-12-01': ['今天实习项目还在推进'],
+      '2026-12-02': ['今天在写实验报告'],
+    },
+    warm: {
+      '2026-11-29': '他去便利店买了点东西',
+    },
+    cold: ['课程实验这件事还在进行'],
+  }
+  const work5 = selectMemoryItems({ ...workCorpus, query: '工作还顺利吗' })
+  const work5Packed = [...work5.hot, ...work5.warm, ...work5.cold, ...work5.recalled].map(x => (x.day || '') + x.text).join('|')
+  check('「工作还顺利吗」不取便利店这类无关旧事', !/便利店/.test(work5Packed), work5Packed.slice(0, 220))
+  check('「工作还顺利吗」仍不把工作展开成面试', expandQuery('工作还顺利吗') === '工作还顺利吗' && !/面试/.test(work5Packed), work5Packed.slice(0, 220))
 }
 
 console.log('回忆口吻 + 面试')

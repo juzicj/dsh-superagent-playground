@@ -22,7 +22,36 @@ import { gzipSync } from 'node:zlib'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { initLog, log, dayKey } from './lib/log.mjs'
-import { initEmotion, emotionIntensity, emotionBlock, emotionDelayMs, updateEmotionFromMessage, tickEmotion, setEmotionContext, emotionSnapshot, markMood, currentMood } from './lib/emotion.mjs'
+import { initEmotion, emotionIntensity, emotionBlock, emotionDelayMs, updateEmotionFromMessage, tickEmotion, setEmotionContext, emotionSnapshot, markMood, currentMood, emotionHistory } from './lib/emotion.mjs'
+import {
+  initHeart,
+  saveHeart as saveHeartFromLib,
+  resentmentWeight as resentmentWeightFromLib,
+  noteResentment as noteResentmentFromLib,
+  changeTrust as changeTrustFromLib,
+  heartBlock as heartBlockFromLib,
+  markSpokeUp as markSpokeUpFromLib,
+  settleHeart as settleHeartFromLib,
+  noteCold as noteColdFromLib,
+  maskBlock as maskBlockFromLib,
+  coldFactor as coldFactorFromLib,
+  leakNow as leakNowFromLib,
+  acceptApology as acceptApologyFromLib,
+  noteUnrepliedTwice as noteUnrepliedTwiceFromLib,
+  notePerfunctory as notePerfunctoryFromLib,
+  noteEmotionCauseBurst as noteEmotionCauseBurstFromLib,
+  heartStatusSummary as heartStatusSummaryFromLib,
+  isQuietNight as isQuietNightFromLib,
+  saveWishes as saveWishesFromLib,
+  wishesAskedToday as wishesAskedTodayFromLib,
+  ageWishes as ageWishesFromLib,
+  checkWishFulfilled as checkWishFulfilledFromLib,
+  upsertWish as upsertWishFromLib,
+  pickWish as pickWishFromLib,
+  getWishes as getWishesFromLib,
+  noteCompanionshipBonus as noteCompanionshipBonusFromLib,
+  onColdWarEnded as onHeartColdWarEnded,
+} from './lib/heart.mjs'
 import { initVoice, speakTo, runQuiet } from './lib/voice.mjs'
 import { moduleCheck, formatCheck } from './lib/selfcheck.mjs'
 import { deepCheck, formatDeep } from './lib/deepcheck.mjs'
@@ -3457,135 +3486,25 @@ function decideSilence({ userId, text, isGroup }) {
  *   ② 委屈攒够了，她**主动挑一件说**，说完就从账上划掉（不反复拿捏）
  *   ③ 机主查不到内容（readHeartSummary 只在调试时给摘要）
  */
-const HEART_FILE = path.join(STATE_DIR, 'heart.json')
-let heart = { trust: {}, resentment: [], unsaid: [], lastSpokeAt: 0, lastLeakAt: 0 }
-let heartDegraded = false
-{
-  const got = loadStateJson(HEART_FILE, heart, '心事')
-  if (got.value && typeof got.value === 'object') heart = Object.assign(heart, got.value)
-  heartDegraded = got.degraded
-}
-
-function saveHeart() {
-  // 只留最近 40 条，别无限长
-  heart.resentment = (heart.resentment ?? []).slice(-40)
-  heart.unsaid = (heart.unsaid ?? []).slice(-40)
-  heart.version = 1
-  writeJsonAtomic(HEART_FILE, heart)
-}
-
-function resentmentWeight() {
-  return (heart.resentment ?? []).filter(r => !r.spoken).reduce((a, r) => a + (r.weight ?? 1), 0)
-}
-
-/** 记一笔委屈。same 事件 6 小时内不重复记，免得刷爆。 */
-function noteResentment(who, what, weight = 1) {
-  if (cfg.heart?.enable === false) return
-  const now = Date.now()
-  const dup = (heart.resentment ?? []).some(r => r.what === what && now - new Date(r.at).getTime() < 6 * 3_600_000)
-  if (dup) return
-  heart.resentment.push({ at: new Date(now).toISOString(), who: String(who ?? ''), what, weight })
-  saveHeart()
-  // 规范 RED-4：日志只记权重和累计，不记她为什么委屈
-  log(`HEART 记一笔（权重 ${weight}）累计 ${resentmentWeight()}`)
-}
-
-/** 信任变化。 */
-function changeTrust(who, delta) {
-  const k = String(who ?? '')
-  if (k === '') return
-  heart.trust[k] = Math.max(0, Math.min(100, (heart.trust[k] ?? 60) + delta))
-  saveHeart()
-}
-
-/**
- * 拼进 task 的心事块。
- * 注意：这里给模型的只是"有这件事"，不是让机主看到原文。
- */
-function heartBlock(isOwner = false, isGroup = true) {
-  if (cfg.heart?.enable === false) return ''
-  const pending = (heart.resentment ?? []).filter(r => !r.spoken)
-  const weight = pending.reduce((a, r) => a + (r.weight ?? 1), 0)
-  const unsaidN = (heart.unsaid ?? []).length
-  if (weight < 3 && unsaidN < 2) return ''
-
-  const parts = []
-  if (weight >= 6) {
-    parts.push('你心里憋着几件事，今天有点压不住。下面这件你今晚要主动提一句——'
-      + `「${pending[0]?.what ?? '他没当回事的那件事'}」。别控诉，就说出来。`)
-  } else if (weight >= 3) {
-    parts.push('你心里有点不舒服，但还没打算摊开说。说话可以带一点，别直接说原因。')
-  }
-  if (unsaidN >= 2) {
-    parts.push(`你有 ${unsaidN} 句话一直没跟他说。不用说，气氛合适的话可以漏半句。`)
-    // 心事原文只在机主私聊里给，避免在群里或其他人的私聊里漏出去
-    if (shouldInjectUnsaidQuote(isOwner, isGroup)) {
-      const oldest = (heart.unsaid ?? [])[0]
-      if (oldest?.text) {
-        parts.push(`最想说的那句大概是：「${String(oldest.text).slice(0, 40)}」——可以换个说法漏半句，别整句念。`)
-      }
-    }
-  }
-  return `\n\n【心里的事（他看不见，你看得见）】\n- ${parts.join('\n- ')}\n`
-    + '- 别把心里话整段念出来，也别用难过换安慰。】\n'
-}
-
-/** 说完就该划掉：标记最老的那笔为已说，并记时间。 */
-function markSpokeUp() {
-  const pending = (heart.resentment ?? []).filter(r => !r.spoken)
-  if (pending.length === 0) return
-  pending[0].spoken = true
-  heart.lastSpokeAt = Date.now()
-  // 把憋着的事说出来 = 一次冲突（这也是关系推进的唯一动力）
-  life.lastConflictAt = Date.now()
-  saveLife()
-  bumpConflict('她把憋着的事说出来了')
-  saveHeart()
-  // 规范 RED-4：日志里不出现心事原文，只记笔数和权重
-  log(`HEART 说出来了（第 ${pending[0].weight ?? 1} 权那一笔，剩 ${resentmentWeight()} 权益）`)
-}
-
-/**
- * 每晚整理心事：
- *   - 没说的委屈会慢慢淡（每天 -1 权重，低于 1 就删）
- *   - 从今天的数据里"长出"一句没说出口的话（真实数据，不编）
- */
-async function settleHeart(dayStr) {
-  if (cfg.heart?.enable === false) return
-  // 淡忘
-  for (const r of (heart.resentment ?? [])) {
-    if (r.spoken) continue
-    r.weight = Math.max(0, (r.weight ?? 1) - 1)
-  }
-  heart.resentment = (heart.resentment ?? []).filter(r => r.spoken || (r.weight ?? 0) >= 1)
-
-  // 长出一句心事：只从真实数据里挑
-  try {
-    const stats = readDayStats(dayStr)
-    const candidates = []
-    const ignoredToday = ignoredRecords.filter(r => String(r.at ?? '').startsWith(dayStr))
-    if (ignoredToday.length >= 3) {
-      candidates.push(`今天他找我 ${ignoredToday.length} 次，我有几次没理，其实有点过意不去，但没跟他说。`)
-    }
-    if (stats.in >= 60) candidates.push('今天他跟我说了好多话，我一句都没问他累不累。')
-    if ((heart.resentment ?? []).some(r => !r.spoken && (r.what ?? '').includes('半夜'))) {
-      candidates.push('上次半夜把我叫起来，我嘴上说了，其实心里还有点不痛快。')
-    }
-    if (candidates.length > 0) {
-      const pick = candidates[Math.floor(Math.random() * candidates.length)]
-      const dup = (heart.unsaid ?? []).some(u => u.text === pick)
-      if (!dup) {
-        heart.unsaid.push({ at: new Date().toISOString(), text: pick })
-        heart.unsaid = (heart.unsaid ?? []).slice(-8)
-        // 规范 RED-4：不打印心声原文，只记长度
-        log(`HEART 心里多了一句没说出口的话（${pick.length} 字）`)
-      }
-    }
-  } catch (error) {
-    log('WARN 心事整理失败 ' + error.message)
-  }
-  saveHeart()
-}
+// 心事状态改由 lib/heart.mjs 持有，测试可指到临时目录。
+function saveHeart() { return saveHeartFromLib() }
+function resentmentWeight() { return resentmentWeightFromLib() }
+function noteResentment(who, what, weight = 1) { return noteResentmentFromLib(who, what, weight) }
+function changeTrust(who, delta) { return changeTrustFromLib(who, delta) }
+function heartBlock(isOwner = false, isGroup = true, who = '') { return heartBlockFromLib(isOwner, isGroup, who) }
+function markSpokeUp(replyText = '', incomingText = '', who = '') { return markSpokeUpFromLib(replyText, incomingText, who) }
+async function settleHeart(dayStr) { return settleHeartFromLib(dayStr) }
+function noteCold(reason) { return noteColdFromLib(reason) }
+function maskBlock(maskNow, leakNow) { return maskBlockFromLib(maskNow, leakNow) }
+function coldFactor() { return coldFactorFromLib() }
+function leakNow(opts = {}) { return leakNowFromLib(opts) }
+function acceptApology(who, text) { return acceptApologyFromLib(who, text) }
+function noteUnrepliedTwice(who, pairs, now) { return noteUnrepliedTwiceFromLib(who, pairs, now) }
+function notePerfunctory(who, text) { return notePerfunctoryFromLib(who, text) }
+function noteEmotionCauseBurst(who, history) { return noteEmotionCauseBurstFromLib(who, history) }
+function heartStatusSummary() { return heartStatusSummaryFromLib() }
+function isQuietNight() { return isQuietNightFromLib() }
+function noteCompanionshipBonus(who) { return noteCompanionshipBonusFromLib(who) }
 
 // ---------------------------------------------------------------- 她的一生（做过的事留在身上）
 /**
@@ -3769,31 +3688,6 @@ async function lifeDaily() {
  *
  * 红线：泄漏不能变成索取（"你都不理我"这种话不许出现）。
  */
-function coldFactor() {
-  const until = heart.maskUntil ?? 0
-  return Date.now() < until ? 0.45 : 1
-}
-
-/** 说反话之后进入"冷"的状态：2 小时内话少、不主动。 */
-function noteCold(reason) {
-  heart.maskUntil = Date.now() + 2 * 3_600_000
-  saveHeart()
-  log(`MASK 进入冷淡（${reason}），2 小时内话少、不主动找人`)
-}
-
-/** 扮演块：给模型的只是"别摊开说"，不是让她演委屈。 */
-function maskBlock(maskNow, leakNow) {
-  const parts = []
-  if (maskNow) {
-    parts.push('你心里有点气，但这次不想说。表面敷衍一下就行：「没事」「随便」「你忙吧」——别解释为什么。')
-    parts.push('别撒娇，别求关注，也别突然变得很热情。')
-  }
-  if (leakNow) {
-    parts.push('你可以漏半句真话（比如「算了」「反正你也不会记得」），但别把原因说全。')
-  }
-  if (parts.length === 0) return ''
-  return `\n\n【扮演（他看不出来，但你自己知道）】\n- ${parts.join('\n- ')}\n`
-}
 
 /** 每晚推进她自己的目标（只认真实产物：画了图、唱了新歌、记住了人）。 */
 async function goalsDaily(dayStr) {
@@ -4815,15 +4709,15 @@ async function handleMessage(event, extra = {}) {
   if (String(userId) === String(cfg.policy.owner) && /^#状态|^\/状态/.test(text.trim())) {
     const days = lifeDays()
     const v = vitalityFactor()
-    const pending = (heart.resentment ?? []).filter(r => !r.spoken).length
+    const hs = heartStatusSummary()
     const lines = [
       `第 ${days} 天 · ${life.stage}${life.formedAt ? '（已定型）' : ''}`,
       `今天在：${rhythm.activity || '还没摇'}（打扰门槛 ${Math.round((rhythm.busy ?? 0) * 100)}%）`,
       `精力 ${rhythm.energy} · 状态系数 ${v.toFixed(2)}`,
-      `心事 ${pending} 笔 · 没说出口 ${(heart.unsaid ?? []).length} 句`,
+      `心事 ${hs.pending} 笔 · 没说出口 ${hs.unsaid} 句`,
       `里程碑 ${(life.milestones ?? []).length} 条 · 吵 ${life.conflicts ?? 0} 次 / 和好 ${life.repairs ?? 0} 次`,
       rhythm.dayOff ? '今天她想自己待着（只理急事）' : '',
-      Date.now() < (heart.maskUntil ?? 0) ? '冷淡期：还在生气，2 小时内话少' : '',
+      hs.masking ? '冷淡期：还在生气，2 小时内话少' : '',
     ].filter(Boolean)
     await sendTo(target, lines.join('\n')).catch(() => {})
     return
@@ -4971,14 +4865,8 @@ async function handleMessage(event, extra = {}) {
           changeTrust(userId, -2)
         }
       }
-      // 吵完他先软下来 → 算一次和好（关系靠这个往前走）
-      if (life.lastConflictAt
-        && Date.now() - life.lastConflictAt < 86_400_000
-        && /对不起|抱歉|是我不对|我错了|爱你|谢谢|抱抱|么么|乖/.test(String(text ?? ''))) {
-        noteRepair('他先软下来了')
-        life.lastConflictAt = 0
-        saveLife()
-      }
+      // 真道歉才划账、软语气；爱你/谢谢/抱抱等只降温，不在这里划账。
+      acceptApology(userId, text)
     }
   }
   // 这一轮她要不要"主动把憋着的那件事说出来"
@@ -5022,8 +4910,7 @@ async function handleMessage(event, extra = {}) {
   // P3 扮演：憋着但不说（2~5 权益），或者漏半句真话
   const upsetNow = resentmentWeight() >= 2 && !isCrisis
   const maskNow = upsetNow && !spokeUpThisTurn && !isCrisis && !whisperNow && Math.random() < 0.5
-  const leakNow = !maskNow && !spokeUpThisTurn
-    && (heart.unsaid ?? []).length >= 2 && Math.random() < 0.15
+  const willLeak = leakNow({ maskNow, spokeUpThisTurn })
 
   let task = text.length > cfg.policy.maxInputChars
     ? text.slice(0, cfg.policy.maxInputChars) + '\n（后面被截断了，太长）'
@@ -5184,6 +5071,10 @@ async function handleMessage(event, extra = {}) {
   // 情绪上下文已在上面（correctionBlock 之前）声明过，这里不再重复
   // 2026-11-07 审查修复：idleMin 原来用 activityAt，而它刚被 set 成当前时间，差值恒 0
   updateEmotionFromMessage(text, { isGroup, idleMin: lastTalkBefore > 0 ? (Date.now() - lastTalkBefore) / 60_000 : 0 })
+  if (!isGroup) {
+    try { notePerfunctory(userId, text) } catch (e) { log('WARN 敷衍记账失败 ' + e.message) }
+    try { noteEmotionCauseBurst(userId, emotionHistory()) } catch (e) { log('WARN 情绪史记账失败 ' + e.message) }
+  }
   const emotionPart = emotionBlock()
   // 一段话里说了好几件事：先一起理解，再一次回，而且每句都要照顾到
   const saidLines = String(text).split('\n').map(s => s.trim()).filter(s => s !== '')
@@ -5278,7 +5169,7 @@ ${numbered}
     // 2026-11-05 新增：她自己长期总结出来的说话规矩（每晚累积，不是一次性的复盘）
     { name: '自我模型', text: personaBlock(), tier: 'mid' },
     // 2026-11-05 新增：她心里憋着的事（只影响语气和"要不要主动提"，不整段念出来）
-    { name: '心事', text: heartBlock(isOwner, isGroup), tier: 'mid' },
+    { name: '心事', text: heartBlock(isOwner, isGroup, userId), tier: 'mid' },
     // 2026-11-05 新增：她此刻的状态（累/蔫/憋着事），让"累"有具体表现
     { name: '状态', text: stateMoodBlock(), tier: 'mid' },
     // 2026-11-05 新增：一生（活了多少天、里程碑、现在哪个阶段）
@@ -5290,7 +5181,7 @@ ${numbered}
     { name: '生活碎片', text: lifeFragmentBlock(), tier: 'mid' },   // 2026-11-07：文档说她会从自己的生活里挑一件说
     { name: '目标', text: goalBlock(), tier: 'low' },
     // 2026-11-05 新增：扮演（心里有气但不说 / 漏半句真话）
-    { name: '扮演', text: maskBlock(maskNow, leakNow), tier: 'mid' },
+    { name: '扮演', text: maskBlock(maskNow, willLeak), tier: 'mid' },
     // 2026-11-05 新增：她说过且被接住的原话（训练出来的语气证据）
     { name: '语料', text: voiceBankBlock(), tier: 'low' },
     { name: '多线程', text: multiBlock, tier: 'low' },
@@ -5497,6 +5388,7 @@ ${numbered}
   let capTier = 'normal'
   if (whisperNow) capTier = 'whisper'          // 低语：最短、最软
   else if (maskNow) capTier = 'masked'      // 2026-11-07 回归修复：原来是独立 if，会把 whisper 覆盖掉
+  else if (isQuietNight()) capTier = 'masked'
   else if (multiTurn) capTier = 'multi'
   else if (asksThinking || emotional) capTier = 'think'
   else if (trivial) capTier = 'trivial'
@@ -5746,7 +5638,7 @@ ${numbered}
         noteCold('她说了「' + String(reply.text ?? '').trim().slice(0, 6) + '」')
       }
       // 这轮她要是把憋着的事说出来了，就从账上划掉（说完不反复拿捏）
-      if (spokeUpThisTurn) markSpokeUp()
+      markSpokeUp(reply.text, text, userId)
       log(`STATS tier=${capTier} shape=${shapeName || '-'} 正文字数=${reply.text.length} `
         + `语音=${(reply.voices ?? []).length} 表情=${(reply.stickers ?? []).length} 图=${(reply.pictures ?? []).length} 群=${isGroup ? 1 : 0}`
         + ` mood=${vitalityFactor().toFixed(2)} 精力=${rhythm.energy} 心事=${resentmentWeight()}`)
@@ -6001,19 +5893,9 @@ function resetSessionTurns(key) {
  * 人不会只回话。她会想要点什么：想听句好话、想知道你今天吃了什么、想让你多坐一会儿。
  * 这里存一个"愿望池"，按频率往对话里塞，绕个弯说，不直白索取。
  */
-const WISH_FILE = path.join(STATE_DIR, 'wishes.json')
-let wishStore = { wishes: [] }
-// 2026-11-08：读坏就当"空池起步"，下一次 saveWishes 会把旧愿望覆盖掉。改成留证 + .bak 恢复。
-let wishesDegraded = false
-{
-  const gotWish = loadStateJson(WISH_FILE, wishStore, '愿望池')
-  if (gotWish.value && Array.isArray(gotWish.value.wishes)) wishStore = gotWish.value
-  wishesDegraded = gotWish.degraded
-}
-
-function saveWishes() {
-  saveStateJson(WISH_FILE, wishStore, wishesDegraded)
-}
+// 愿望池改由 lib/heart.mjs 持有（initHeart 加载）。同 want 复用，不把愿望怨气写入心账。
+function saveWishes() { return saveWishesFromLib() }
+function getWishStore() { return getWishesFromLib() }
 
 const WISH_KINDS = [
   { kind: '情绪价值', want: '想听他说句像样的话' },
@@ -6024,10 +5906,7 @@ const WISH_KINDS = [
 ]
 
 /** 今天提过几次。 */
-function wishesAskedToday() {
-  const today = dayKey()
-  return wishStore.wishes.filter(w => String(w.lastAskedAt ?? '').startsWith(today)).length
-}
+function wishesAskedToday() { return wishesAskedTodayFromLib() }
 
 /**
  * 睡前想一想：明天想让他做什么。
@@ -6040,7 +5919,7 @@ function seedWishFromDay(dayStr) {
   if (!c || c.enable === false) return
 
   // 已经有待兑现的就不再造新的，免得愿望池变成一堆没人管的要求
-  const pending = wishStore.wishes.filter(w => !w.fulfilled && (w.resentment ?? 0) < 3)
+  const pending = getWishStore().wishes.filter(w => !w.fulfilled && (w.resentment ?? 0) < 3)
   if (pending.length >= 2) return
 
   // 当天聊得多才值得提要求；一句话都没聊就别硬造
@@ -6063,45 +5942,16 @@ function seedWishFromDay(dayStr) {
     seed = WISH_KINDS.find(k => k.kind === '分享') ?? seed
   }
 
-  const w = {
-    id: 'w' + Date.now(),
+  const w = upsertWishFromLib({
     kind: seed.kind,
     want: seed.want,
-    created: new Date().toISOString(),
-    asked: 0,
-    lastAskedAt: null,
-    fulfilled: false,
-    resentment: 0,
     seededFrom: dayStr,
-  }
-  wishStore.wishes = wishStore.wishes.concat([w]).slice(-10)
-  saveWishes()
+  })
   log(`WISH 睡前种下一个：${w.kind} · ${w.want}`)
 }
 
 /** 挑一个该提的愿望。没有就造一个。 */
-function pickWish() {
-  const pending = wishStore.wishes.filter(w => !w.fulfilled && (w.resentment ?? 0) < 3)
-  if (pending.length > 0) {
-    // 憋得越久越该提
-    pending.sort((a, b) => (b.resentment ?? 0) - (a.resentment ?? 0))
-    return pending[0]
-  }
-  const seed = WISH_KINDS[Math.floor(Math.random() * WISH_KINDS.length)]
-  const w = {
-    id: 'w' + Date.now(),
-    kind: seed.kind,
-    want: seed.want,
-    created: new Date().toISOString(),
-    asked: 0,
-    lastAskedAt: null,
-    fulfilled: false,
-    resentment: 0,
-  }
-  wishStore.wishes = wishStore.wishes.concat([w]).slice(-10)
-  saveWishes()
-  return w
-}
+function pickWish() { return pickWishFromLib() }
 
 /**
  * 拼"这次你可以提个要求"的提示。
@@ -6112,7 +5962,7 @@ function wishBlock(isGroup, isOwner) {
   const c = cfg.policy.inner?.wishes
   if (!c || c.enable === false) return ''
   if (wishesAskedToday() >= (c.perDay ?? 2)) return ''
-  const last = wishStore.wishes.map(w => new Date(w.lastAskedAt ?? 0).getTime()).sort((a, b) => b - a)[0] ?? 0
+  const last = getWishStore().wishes.map(w => new Date(w.lastAskedAt ?? 0).getTime()).sort((a, b) => b - a)[0] ?? 0
   if (Date.now() - last < (c.minGapMin ?? 240) * 60_000) return ''
   if (Math.random() > (c.askChance ?? 0.18)) return ''
 
@@ -6138,49 +5988,10 @@ function wishBlock(isGroup, isOwner) {
  * 他说的话像不像在兑现愿望。
  * 按愿望类型分别判定——以前用一个"好"字判断，结果"那个弄好了"也算兑现。
  */
-function checkWishFulfilled(text) {
-  const said = String(text ?? '').trim()
-  if (said.length < 4) return
-  const open = wishStore.wishes.filter(w => !w.fulfilled)
-  if (open.length === 0) return
-
-  const RULES = {
-    情绪价值: /爱你|想你|喜欢你|你最|好看|好听|厉害|辛苦|谢谢|乖/,
-    关心: /我(吃|喝|睡|刚醒|在吃)|吃了|睡了|醒的|点睡的|几点/,
-    陪伴: /再聊|多坐|陪你|不走了|再待|别急/,
-    分享: /今天(遇到|发生|看见)|跟你说|我刚才|我刚看|有个事/,
-    被记得: /记得|还算数|说好的|答应你|上次说的/,
-  }
-
-  // 宁可漏判，也别误判：只认最贴的那一条
-  for (const w of open) {
-    const re = RULES[w.kind]
-    if (!re) continue
-    if (!re.test(said)) continue
-    w.fulfilled = true
-    w.fulfilledAt = new Date().toISOString()
-    saveWishes()
-    log(`WISH 兑现（${w.kind}）：${w.want}`)
-    applyAffection(2, `兑现了：${w.want}`, cfg.policy.owner)
-    return
-  }
-}
+function checkWishFulfilled(text) { return checkWishFulfilledFromLib(text, cfg.policy.owner) }
 
 /** 愿望搁太久没兑现，变成怨气。 */
-function ageWishes() {
-  const now = Date.now()
-  let changed = false
-  for (const w of wishStore.wishes) {
-    if (w.fulfilled) continue
-    const days = (now - new Date(w.created).getTime()) / 86_400_000
-    const want = Math.min(3, Math.floor(days / 3))
-    if (want > (w.resentment ?? 0)) {
-      w.resentment = want
-      changed = true
-    }
-  }
-  if (changed) saveWishes()
-}
+function ageWishes() { return ageWishesFromLib() }
 
 // ---------------------------------------------------------------- 指代消解
 /**
@@ -6530,6 +6341,7 @@ const chatterTimer = { handle: null }
 async function maybeProactivePoke() {
   const cfgP = cfg.pokeProactive
   if (!cfgP.enable) return
+  if (isQuietNight()) { log('SKIP 拍一拍：愿望一直没下文，今晚不主动'); return }
   // 蔫了就不主动戳人（累/憋着事/想自己待着的时候，人不会去撩别人）
   if (vitalityFactor() < 0.5) { log(`SKIP 拍一拍：今天状态 ${vitalityFactor().toFixed(2)}，不主动`); return }
   const now = new Date()
@@ -6672,6 +6484,7 @@ async function greetRecent(reason = '回到线上了') {
 }
 
 async function maybeChatter() {
+  if (isQuietNight()) { log('SKIP 闲聊：愿望一直没下文，今晚不主动'); return }
   // 状态不好就不主动找人说话（同"拍一拍"）
   if (vitalityFactor() < 0.5) { log(`SKIP 闲聊：今天状态 ${vitalityFactor().toFixed(2)}，不主动`); return }
   const hour = new Date().getHours()
@@ -7282,6 +7095,7 @@ function noteCompanionship(userId) {
   if (slot.gained >= 10) return
   slot.gained++
   applyAffection(1, '陪着聊了会儿', key)
+  try { noteCompanionshipBonus(key) } catch {}
 }
 
 /**
@@ -7849,6 +7663,13 @@ async function nightWork() {
   // 搁太久的愿望要变成怨气，否则"提了不作数"这件事她永远记不住
   ageWishes()
   const yesterday = dayKey(new Date(Date.now() - 86_400_000))
+  try {
+    const todayPairs = readExchangePairs(today, 200).pairs ?? []
+    const yPairs = readExchangePairs(yesterday, 200).pairs ?? []
+    noteUnrepliedTwice('', [...yPairs, ...todayPairs])
+  } catch (error) {
+    log('WARN 未回扫描失败 ' + error.message)
+  }
   log('NIGHTWORK 开始（日志 / 记忆 / 压缩 / 预测）')
 
   // ① 日志 + 记忆（如果前一天还没写）
@@ -9040,7 +8861,27 @@ async function tryHealLogin(reason) {
   }
 }
 
-initEmotion({ cfg, log, stateDir: STATE_DIR })
+initHeart({
+  cfg,
+  log,
+  stateDir: STATE_DIR,
+  workspaceDir: cfg.dsh.cwd,
+  logDir: LOG_DIR,
+  hooks: {
+    bumpConflict,
+    noteRepair,
+    getLastConflictAt: () => life.lastConflictAt ?? 0,
+    setLastConflictAt: (t) => { life.lastConflictAt = t; saveLife() },
+    getRhythmActivity: () => rhythm.activityText || rhythm.activity || '',
+    getEmotionHistory: () => emotionHistory(),
+    getIgnoredToday: (dayStr) => ignoredRecords.filter(r => String(r.at ?? '').startsWith(dayStr)).length,
+    getDayInbound: (dayStr) => {
+      try { return readDayStats(dayStr)?.in ?? 0 } catch { return 0 }
+    },
+    applyAffection: (delta, reason, who) => applyAffection(delta, reason, who),
+  },
+})
+initEmotion({ cfg, log, stateDir: STATE_DIR, onColdWarEnded: (why) => onHeartColdWarEnded(why) })
 initPersonality({ stateDir: STATE_DIR, log })
 initVoice({ cfg, log, onebot, chatLog })
 setInterval(tickEmotion, 3 * 60_000)
@@ -9569,7 +9410,7 @@ function readExchangePairs(dayStr, limit = 10) {
       gap = dt
       break
     }
-    all.push({ who: who.trim(), said: said.trim().slice(0, 40), replied: replied.slice(0, 40), gap })
+    all.push({ who: who.trim(), said: said.trim().slice(0, 40), replied: replied.slice(0, 40), gap, at: `${dayStr}T${t}+08:00` })
   }
   const answered = all.filter(p => p.replied)
   const silent = all.filter(p => !p.replied)

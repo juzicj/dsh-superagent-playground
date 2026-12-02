@@ -512,7 +512,11 @@
     "ownerBusyFactor": 0.15
   },
   "heart": {
-    "enable": true
+    "enable": true,
+    "decayGraceNights": 1,
+    "leakMinUnsaid": 3,
+    "leakAfterHour": 22,
+    "dailyNoteSoftCap": 2
   },
   "life": {
     "enable": true
